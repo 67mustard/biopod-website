@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioPod Corridor Network — Reconnecting Singapore's Forest Birds</title>
+<meta name="description" content="A citizen science network of solar-powered ecological pods along Singapore's Park Connector Network, reconnecting genetically isolated forest bird populations.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* ============================================================
+   BioPod Corridor Network — Team Temperate
+   BL6131 Applied Biology Sustainability Project
+
+   FILE MAP
+     index.html  — page structure + all styling (this file)
+     content.js  — ALL text, species data, pod data, translations
+     app.js      — behaviour: map, audio, language switching
+     audio/      — bird call recordings
+     images/     — bird photos (add these)
+
+   To change wording, species or pod locations, edit content.js.
+   You should rarely need to touch this file.
+   ============================================================ */
+
+:root{
+  --forest-900:#0d1f16; --forest-800:#122b1e; --forest-700:#1a3d2b;
+  --forest-600:#25573c; --forest-500:#357a53; --moss:#5a9e6f;
+  --leaf:#8fc79a; --pale:#d9ead9; --cream:#f6f4ec;
+  --amber:#e0a458; --amber-dark:#b57c33; --clay:#c65d3b;
+  --ink:#101a14; --muted:#6b7d70; --line:rgba(13,31,22,.12);
+  --shadow:0 2px 8px rgba(13,31,22,.08), 0 12px 32px rgba(13,31,22,.06);
+  --radius:14px; --maxw:1080px;
+  --sans:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+/* Tamil and Chinese need their own font stacks or glyphs break */
+html[lang="ta"]{--sans:"Noto Sans Tamil","Latha","Nirmala UI",system-ui,sans-serif}
+html[lang="zh"]{--sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--sans);font-size:17px;line-height:1.65;color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--forest-600);text-underline-offset:3px}
+h1,h2,h3,h4{line-height:1.2;margin:0 0 .5em;font-weight:700;letter-spacing:-.015em}
+h1{font-size:clamp(2rem,6vw,3.4rem)}
+h2{font-size:clamp(1.5rem,4.2vw,2.3rem)}
+h3{font-size:clamp(1.15rem,3vw,1.4rem)}
+h4{font-size:1.02rem;letter-spacing:0}
+p{margin:0 0 1.1em}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-9999px;background:var(--forest-700);color:#fff;padding:10px 16px;z-index:999}
+.skip:focus{left:8px;top:8px}
+
+/* ---------- language bar (very top) ---------- */
+.langbar{background:var(--forest-900);border-bottom:1px solid rgba(143,199,154,.14)}
+.langbar-in{max-width:var(--maxw);margin:0 auto;padding:7px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.langbar>.langbar-in>span{font-size:.73rem;color:rgba(217,234,217,.55);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.langs{display:flex;gap:4px;flex-wrap:wrap}
+.lang{background:transparent;border:1px solid rgba(143,199,154,.28);color:var(--pale);font-family:inherit;font-size:.8rem;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer;transition:background .14s ease,color .14s ease}
+.lang:hover{background:rgba(143,199,154,.16)}
+.lang[aria-pressed="true"]{background:var(--leaf);color:var(--forest-900);border-color:var(--leaf)}
+
+/* ---------- nav ---------- */
+header.nav{position:sticky;top:0;z-index:600;background:rgba(13,31,22,.94);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:1.02rem;flex:0 0 auto}
+.brand-mark{width:30px;height:30px;flex:0 0 auto}
+.nav-links{display:none;margin-left:auto;gap:4px;flex-wrap:wrap}
+.nav-links a{color:var(--pale);text-decoration:none;font-size:.85rem;font-weight:500;padding:7px 10px;border-radius:8px;white-space:nowrap}
+.nav-links a:hover,.nav-links a:focus-visible{background:rgba(255,255,255,.11);color:#fff}
+.nav-cta{margin-left:auto;background:var(--amber);color:var(--forest-900)!important;font-weight:700;padding:9px 15px;border-radius:999px;text-decoration:none;font-size:.85rem;white-space:nowrap}
+.nav-cta:hover{background:#f0b569}
+@media(min-width:980px){.nav-links{display:flex;margin-left:auto}.nav-cta{margin-left:10px}}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;color:var(--pale);padding:56px 0 64px;
+  background:radial-gradient(1100px 500px at 78% -8%, rgba(90,158,111,.34), transparent 62%),
+             radial-gradient(700px 420px at 8% 108%, rgba(224,164,88,.16), transparent 60%),
+             linear-gradient(168deg,var(--forest-900) 0%, var(--forest-800) 48%, var(--forest-700) 100%)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(143,199,154,.16) 1px, transparent 1px);background-size:26px 26px}
+.hero .wrap{position:relative;z-index:2}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--leaf);border:1px solid rgba(143,199,154,.36);padding:6px 13px;border-radius:999px;margin-bottom:20px}
+.hero h1{color:#fff;max-width:17ch}
+.hero h1 em{font-style:normal;color:var(--leaf)}
+.hero-lede{font-size:clamp(1.02rem,2.4vw,1.22rem);max-width:58ch;color:rgba(217,234,217,.93);margin-bottom:26px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:11px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 21px;border-radius:999px;font-weight:600;font-size:.95rem;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .15s ease}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--amber);color:var(--forest-900);border-color:var(--amber)}
+.btn-primary:hover{background:#f0b569}
+.btn-ghost{background:rgba(255,255,255,.07);color:#fff;border-color:rgba(255,255,255,.26)}
+.btn-ghost:hover{background:rgba(255,255,255,.15)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:14px;margin-top:40px;padding-top:28px;border-top:1px solid rgba(143,199,154,.2)}
+.hero-stats div strong{display:block;font-size:clamp(1.5rem,4.6vw,2.05rem);color:var(--leaf);font-weight:700;line-height:1.1}
+.hero-stats div span{font-size:.8rem;color:rgba(217,234,217,.78);line-height:1.45;display:block;margin-top:5px}
+
+/* ---------- listen panel ---------- */
+.hook{margin-top:34px;background:rgba(255,255,255,.06);border:1px solid rgba(143,199,154,.24);border-radius:var(--radius);padding:18px;max-width:560px}
+.hook-top{display:flex;align-items:center;gap:14px}
+.hook-btn{width:54px;height:54px;flex:0 0 auto;border-radius:50%;border:none;cursor:pointer;background:var(--leaf);color:var(--forest-900);display:grid;place-items:center;transition:transform .12s ease,background .15s ease}
+.hook-btn:hover{background:#a8d9b2}
+.hook-btn:active{transform:scale(.94)}
+.hook-btn svg{width:22px;height:22px}
+.hook-meta{min-width:0}
+.hook-meta strong{display:block;color:#fff;font-size:1rem;line-height:1.3}
+.hook-meta>span{font-size:.81rem;color:rgba(217,234,217,.75);display:block}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--clay);margin-right:7px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.hook-note{margin:13px 0 0;font-size:.78rem;color:rgba(217,234,217,.62);line-height:1.5}
+.play-missing{font-size:.72rem;color:var(--amber)!important;display:none;margin-top:3px;line-height:1.4}
+.play-missing.show{display:block}
+
+/* ---------- sections ---------- */
+section{padding:64px 0;scroll-margin-top:62px}
+section.alt{background:#fff}
+section.deep{background:var(--forest-800);color:var(--pale)}
+section.deep h2,section.deep h3{color:#fff}
+.sec-head{max-width:660px;margin-bottom:38px}
+.sec-tag{font-size:.71rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--forest-500);display:block;margin-bottom:11px}
+section.deep .sec-tag{color:var(--leaf)}
+.sec-head p{color:var(--muted);font-size:1.02rem;margin-bottom:0}
+section.deep .sec-head p{color:rgba(217,234,217,.82)}
+
+/* ---------- problem ---------- */
+.problems{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:820px){.problems{grid-template-columns:repeat(3,1fr)}}
+.pcard{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+section.alt .pcard{background:var(--cream)}
+.pnum{width:38px;height:38px;border-radius:10px;background:var(--forest-700);color:var(--leaf);display:grid;place-items:center;font-weight:700;font-size:.95rem;margin-bottom:16px;flex:0 0 auto}
+.pcard h3{margin-bottom:.45em}
+.pcard p{font-size:.93rem;color:#33453b;margin-bottom:1em}
+.pcard .src{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:.77rem;color:var(--muted)}
+.stat-inline{background:var(--pale);border-left:3px solid var(--moss);padding:11px 14px;border-radius:0 8px 8px 0;margin:0 0 1em;font-size:.87rem;line-height:1.5}
+.stat-inline b{color:var(--forest-700)}
+
+/* ---------- solution ---------- */
+.comps{display:grid;gap:22px;grid-template-columns:1fr}
+@media(min-width:860px){.comps{grid-template-columns:repeat(3,1fr)}}
+.comp{background:rgba(255,255,255,.05);border:1px solid rgba(143,199,154,.22);border-radius:var(--radius);padding:26px}
+.comp-ico{width:44px;height:44px;margin-bottom:16px;color:var(--leaf)}
+.comp h3{font-size:1.16rem;margin-bottom:.4em}
+.comp p{font-size:.91rem;color:rgba(217,234,217,.85);margin-bottom:1em}
+.comp ul{margin:0;padding-left:18px;font-size:.86rem;color:rgba(217,234,217,.8)}
+.comp li{margin-bottom:7px}
+.comp li b{color:var(--leaf);font-weight:600}
+.ethics{margin-top:34px;background:rgba(224,164,88,.1);border:1px solid rgba(224,164,88,.34);border-radius:var(--radius);padding:24px;display:flex;gap:16px;align-items:flex-start}
+.ethics svg{width:26px;height:26px;flex:0 0 auto;color:var(--amber);margin-top:2px}
+.ethics h4{color:var(--amber);margin-bottom:.4em}
+.ethics p{font-size:.9rem;color:rgba(217,234,217,.86);margin:0}
+
+/* ---------- map ---------- */
+#map{height:520px;border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);z-index:1;background:#dfe7de}
+@media(max-width:620px){#map{height:420px}}
+.leaflet-popup-content-wrapper{border-radius:12px;box-shadow:var(--shadow)}
+.leaflet-popup-content{margin:15px 17px;font-family:var(--sans);line-height:1.55;min-width:210px}
+.pod-pop h4{margin:0 0 3px;font-size:1rem;color:var(--forest-700)}
+.pod-pop .loc{font-size:.79rem;color:var(--muted);margin:0 0 10px}
+.pod-pop .sp-line{font-size:.83rem;margin:0 0 12px;color:#33453b}
+.pod-pop .sp-line b{color:var(--forest-600);display:block;margin-bottom:3px}
+.pod-pop button{width:100%;background:var(--forest-700);color:#fff;border:none;border-radius:8px;padding:9px 12px;font-family:inherit;font-size:.83rem;font-weight:600;cursor:pointer}
+.pod-pop button:hover{background:var(--forest-600)}
+.pod-tip{background:rgba(13,31,22,.95)!important;border:none!important;color:var(--pale)!important;border-radius:9px!important;padding:9px 12px!important;font-family:var(--sans)!important;box-shadow:0 6px 20px rgba(0,0,0,.3)!important}
+.pod-tip::before{border-top-color:rgba(13,31,22,.95)!important}
+.pod-tip strong{display:block;color:#fff;font-size:.86rem;margin-bottom:2px}
+.pod-tip em{font-style:normal;display:block;font-size:.74rem;color:rgba(217,234,217,.72);margin-bottom:5px}
+.pod-tip .cnt{font-size:.74rem;color:var(--leaf)}
+.map-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-size:.83rem;color:var(--muted)}
+.map-legend>span{display:flex;align-items:center;gap:7px}
+.dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.map-hint{font-size:.83rem;color:var(--muted);margin-top:14px;display:flex;align-items:flex-start;gap:8px}
+.map-hint svg{width:16px;height:16px;flex:0 0 auto;color:var(--forest-500);margin-top:4px}
+.pod-strip{display:grid;gap:14px;grid-template-columns:1fr;margin-top:22px}
+@media(min-width:640px){.pod-strip{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:960px){.pod-strip{grid-template-columns:repeat(3,1fr)}}
+.podcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;text-align:left;font-family:inherit;transition:transform .13s ease,box-shadow .13s ease;box-shadow:var(--shadow)}
+.podcard:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(13,31,22,.13)}
+.podcard .id{font-size:.69rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--forest-500);display:block;margin-bottom:5px}
+.podcard h4{margin-bottom:.15em;font-size:1rem}
+.podcard .loc{font-size:.8rem;color:var(--muted);margin:0 0 10px}
+.podcard .chips{display:flex;flex-wrap:wrap;gap:5px}
+.podcard .chips i{font-style:normal;font-size:.71rem;background:var(--pale);color:var(--forest-700);padding:3px 8px;border-radius:999px}
+
+/* ---------- species ---------- */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--forest-700);padding:8px 15px;border-radius:999px;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit;transition:background .14s ease,color .14s ease}
+.chip:hover{background:var(--pale)}
+.chip[aria-pressed="true"]{background:var(--forest-700);color:#fff;border-color:var(--forest-700)}
+.species-grid{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:680px){.species-grid{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1000px){.species-grid{grid-template-columns:repeat(3,1fr)}}
+.sp{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;text-align:left;font-family:inherit;padding:0;cursor:pointer;transition:transform .13s ease,box-shadow .13s ease}
+.sp:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(13,31,22,.15)}
+.sp[hidden]{display:none}
+.sp-photo{aspect-ratio:16/10;background:linear-gradient(150deg,var(--forest-600),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.75);position:relative}
+.sp-photo img{width:100%;height:100%;object-fit:cover}
+.sp-photo .ph{text-align:center;padding:18px;font-size:.77rem;line-height:1.5}
+.sp-photo .ph svg{width:34px;height:34px;margin:0 auto 8px;opacity:.85}
+.sp-badge{position:absolute;top:10px;left:10px;background:rgba(13,31,22,.86);color:var(--leaf);font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+.sp-badge.sentinel{color:var(--amber)}
+.sp-body{padding:20px;display:flex;flex-direction:column;flex:1}
+.sp-body h3{margin-bottom:.15em;font-size:1.1rem}
+.sp-sci{font-style:italic;color:var(--muted);font-size:.86rem;margin:0 0 12px}
+.sp-body p{font-size:.89rem;color:#33453b;margin-bottom:.9em}
+.sp-more{margin-top:auto;font-size:.83rem;font-weight:600;color:var(--forest-600);display:flex;align-items:center;gap:6px}
+.sp-more svg{width:14px;height:14px}
+
+/* ---------- species detail overlay (eBird style) ---------- */
+.detail-back{position:fixed;inset:0;background:rgba(13,31,22,.66);z-index:800;display:none;overflow-y:auto}
+.detail-back.open{display:block}
+.detail{background:var(--cream);max-width:900px;margin:0 auto;min-height:100%}
+@media(min-width:940px){.detail{margin:34px auto;min-height:0;border-radius:16px;overflow:hidden}}
+.detail-hero{position:relative;aspect-ratio:16/7;background:linear-gradient(150deg,var(--forest-700),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.8)}
+.detail-hero img{width:100%;height:100%;object-fit:cover}
+.detail-close{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(13,31,22,.72);color:#fff;cursor:pointer;display:grid;place-items:center;z-index:3}
+.detail-close:hover{background:rgba(13,31,22,.92)}
+.detail-close svg{width:19px;height:19px}
+.detail-title{position:absolute;left:0;right:0;bottom:0;padding:24px 26px;background:linear-gradient(to top,rgba(13,31,22,.92),transparent);color:#fff}
+.detail-title h2{margin:0;color:#fff;font-size:clamp(1.35rem,4vw,2rem)}
+.detail-title p{margin:2px 0 0;font-style:italic;color:rgba(217,234,217,.85);font-size:.95rem}
+.detail-body{padding:26px}
+@media(min-width:720px){.detail-body{padding:32px}}
+.dsec{margin-bottom:30px}
+.dsec:last-child{margin-bottom:0}
+.dsec h3{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--forest-500);margin-bottom:12px}
+.dsec p{font-size:.95rem;color:#28362d}
+.dfacts{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:600px){.dfacts{grid-template-columns:repeat(2,1fr)}}
+.dfact{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.dfact strong{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.dfact span{font-size:.92rem;color:var(--forest-700);font-weight:600}
+.rec{background:var(--forest-900);border-radius:10px;padding:14px;display:flex;align-items:center;gap:13px;margin-bottom:10px}
+.rec:last-child{margin-bottom:0}
+.play-btn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:none;cursor:pointer;background:var(--leaf);color:var(--forest-900);display:grid;place-items:center;transition:transform .12s ease,background .15s ease}
+.play-btn:hover{background:#a8d9b2}
+.play-btn:active{transform:scale(.94)}
+.play-btn svg{width:17px;height:17px}
+.rec-meta{min-width:0;flex:1}
+.rec-meta strong{display:block;color:#fff;font-size:.85rem;font-weight:600;line-height:1.3}
+.rec-meta span{font-size:.74rem;color:rgba(217,234,217,.66);display:block;line-height:1.4}
+.dpods{display:flex;flex-wrap:wrap;gap:8px}
+.dpods button{background:var(--pale);color:var(--forest-700);border:none;border-radius:999px;padding:7px 14px;font-family:inherit;font-size:.83rem;font-weight:600;cursor:pointer}
+.dpods button:hover{background:var(--leaf)}
+
+/* ---------- planting ---------- */
+.layers{margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+.layer-row{display:flex;align-items:center;gap:16px;padding:13px 0;border-bottom:1px dashed var(--line)}
+.layer-row:last-child{border-bottom:none}
+.layer-bar{height:13px;border-radius:999px;flex:0 0 auto}
+.layer-txt strong{display:block;font-size:.91rem}
+.layer-txt span{font-size:.81rem;color:var(--muted)}
+.plants{display:grid;gap:16px;grid-template-columns:1fr;margin-top:26px}
+@media(min-width:700px){.plants{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1000px){.plants{grid-template-columns:repeat(3,1fr)}}
+.plant{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.plant .tier{display:inline-block;font-size:.67rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--forest-500);background:var(--pale);padding:4px 9px;border-radius:999px;margin-bottom:10px}
+.plant h4{margin-bottom:.2em}
+.plant .sci{font-style:italic;color:var(--muted);font-size:.81rem;margin:0 0 9px}
+.plant p{font-size:.85rem;color:#33453b;margin:0}
+
+/* ---------- bioscore ---------- */
+.score-wrap{display:grid;gap:24px;grid-template-columns:1fr}
+@media(min-width:900px){.score-wrap{grid-template-columns:320px 1fr}}
+.score-card{background:rgba(255,255,255,.05);border:1px solid rgba(143,199,154,.24);border-radius:var(--radius);padding:28px;text-align:center}
+.score-ring{width:170px;height:170px;margin:0 auto 16px}
+.score-val{font-size:2.6rem;font-weight:700;fill:#fff}
+.score-lab{font-size:.62rem;fill:rgba(217,234,217,.7);letter-spacing:.14em}
+.score-card h3{font-size:1.04rem;margin-bottom:.3em}
+.score-card p{font-size:.84rem;color:rgba(217,234,217,.78);margin:0}
+.trend{background:rgba(255,255,255,.05);border:1px solid rgba(143,199,154,.24);border-radius:var(--radius);padding:24px}
+.trend h3{font-size:1.04rem;margin-bottom:.2em}
+.trend .sub{font-size:.82rem;color:rgba(217,234,217,.7);margin-bottom:18px}
+.spark{width:100%;height:180px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin-top:20px;padding-top:18px;border-top:1px solid rgba(143,199,154,.2)}
+.metrics div strong{display:block;font-size:1.33rem;color:var(--leaf);line-height:1.2}
+.metrics div span{font-size:.75rem;color:rgba(217,234,217,.72);line-height:1.4;display:block;margin-top:3px}
+.criteria{display:grid;gap:16px;grid-template-columns:1fr;margin-top:32px}
+@media(min-width:800px){.criteria{grid-template-columns:repeat(3,1fr)}}
+.crit{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.crit strong{display:block;color:var(--forest-600);font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;margin-bottom:8px}
+.crit p{font-size:.88rem;margin:0;color:#33453b}
+
+/* ---------- form ---------- */
+.form-grid{display:grid;gap:24px;grid-template-columns:1fr}
+@media(min-width:900px){.form-grid{grid-template-columns:1.15fr .85fr}}
+form.log{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow)}
+.field{margin-bottom:17px}
+.field label{display:block;font-size:.83rem;font-weight:600;margin-bottom:6px;color:var(--forest-700)}
+.field .hint{font-weight:400;color:var(--muted);font-size:.77rem}
+.field input,.field select,.field textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:9px;font-family:inherit;font-size:.94rem;background:var(--cream);color:var(--ink)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--moss);outline-offset:1px;background:#fff}
+.field textarea{resize:vertical;min-height:78px}
+.row2{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:520px){.row2{grid-template-columns:1fr 1fr}}
+.behav{display:flex;flex-wrap:wrap;gap:8px}
+.behav label{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--cream);padding:9px 13px;border-radius:999px;font-size:.84rem;cursor:pointer;font-weight:500;margin:0}
+.behav input{width:auto;margin:0}
+.behav label:has(input:checked){background:var(--forest-700);color:#fff;border-color:var(--forest-700)}
+.form-note{font-size:.78rem;color:var(--muted);margin:14px 0 0;line-height:1.55}
+.toast{margin-top:15px;background:var(--pale);border-left:3px solid var(--moss);padding:13px 15px;border-radius:0 9px 9px 0;font-size:.87rem;display:none}
+.toast.show{display:block}
+.recent{background:var(--forest-800);border-radius:var(--radius);padding:24px;color:var(--pale)}
+.recent h3{color:#fff;font-size:1.04rem;margin-bottom:.2em}
+.recent .sub{font-size:.81rem;color:rgba(217,234,217,.7);margin-bottom:16px}
+.sight-list{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}
+.sight-list li{padding:12px 0;border-bottom:1px dashed rgba(143,199,154,.22);font-size:.86rem}
+.sight-list li:last-child{border-bottom:none}
+.sight-list b{color:var(--leaf);display:block;font-weight:600}
+.sight-list span{color:rgba(217,234,217,.68);font-size:.77rem}
+
+/* ---------- data ---------- */
+.data-cols{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:820px){.data-cols{grid-template-columns:repeat(2,1fr)}}
+.dbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+.dbox h4{color:var(--forest-700);margin-bottom:.5em}
+.dbox p,.dbox li{font-size:.88rem;color:#33453b}
+.dbox ul{margin:0;padding-left:19px}
+.dbox li{margin-bottom:7px}
+.disclaimer{margin-top:26px;background:var(--forest-900);color:var(--pale);border-radius:var(--radius);padding:26px;font-size:.87rem;line-height:1.65}
+.disclaimer h4{color:var(--amber);margin-bottom:.5em}
+.disclaimer p{margin-bottom:.9em}
+.disclaimer p:last-child{margin-bottom:0}
+.refs{list-style:none;counter-reset:r;margin:0;padding:0}
+.refs li{counter-increment:r;position:relative;padding:12px 0 12px 38px;border-bottom:1px solid var(--line);font-size:.85rem;line-height:1.55}
+.refs li:last-child{border-bottom:none}
+.refs li::before{content:counter(r);position:absolute;left:0;top:13px;width:25px;height:25px;background:var(--forest-700);color:var(--leaf);border-radius:7px;display:grid;place-items:center;font-size:.73rem;font-weight:700}
+.refs a{word-break:break-word}
+
+/* ---------- footer ---------- */
+footer{background:var(--forest-900);color:rgba(217,234,217,.7);padding:52px 0 34px;font-size:.86rem}
+.foot-grid{display:grid;gap:28px;grid-template-columns:1fr;margin-bottom:32px}
+@media(min-width:760px){.foot-grid{grid-template-columns:1.4fr 1fr 1fr}}
+footer h4{color:#fff;font-size:.77rem;letter-spacing:.11em;text-transform:uppercase;margin-bottom:14px}
+footer ul{list-style:none;margin:0;padding:0}
+footer li{margin-bottom:8px}
+footer a{color:rgba(217,234,217,.78);text-decoration:none}
+footer a:hover{color:var(--leaf);text-decoration:underline}
+.foot-bot{border-top:1px solid rgba(143,199,154,.16);padding-top:22px;font-size:.78rem;color:rgba(217,234,217,.5)}
+
+/* ---------- team notes: delete these blocks before final submission ---------- */
+.todo{background:repeating-linear-gradient(45deg,rgba(224,164,88,.09),rgba(224,164,88,.09) 10px,rgba(224,164,88,.15) 10px,rgba(224,164,88,.15) 20px);border:1px dashed var(--amber-dark);border-radius:10px;padding:14px 17px;font-size:.82rem;color:#4a3b2a;margin:20px 0;line-height:1.55}
+.todo b{color:var(--amber-dark)}
+section.deep .todo{color:rgba(217,234,217,.9)}
+@media print{.todo,header.nav,.langbar{display:none}}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<!-- ===================== LANGUAGE BAR ===================== -->
+<div class="langbar">
+  <div class="langbar-in">
+    <span data-i18n="lang.label">Language</span>
+    <div class="langs" role="group" aria-label="Choose language">
+      <button class="lang" type="button" data-lang="en" aria-pressed="true">English</button>
+      <button class="lang" type="button" data-lang="zh" aria-pressed="false">中文</button>
+      <button class="lang" type="button" data-lang="ms" aria-pressed="false">Melayu</button>
+      <button class="lang" type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
+    </div>
+  </div>
+</div>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <circle cx="20" cy="20" r="18.5" stroke="#8fc79a" stroke-width="2"/>
+        <path d="M20 30c0-6 3-10 8-12-1 7-3.5 10.5-8 12z" fill="#8fc79a"/>
+        <path d="M20 30c0-6-3-10-8-12 1 7 3.5 10.5 8 12z" fill="#5a9e6f"/>
+        <path d="M20 31V16" stroke="#e0a458" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="20" cy="12" r="3" fill="#e0a458"/>
+      </svg>
+      <span>BioPod</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#problem" data-i18n="nav.problem">The Problem</a>
+      <a href="#solution" data-i18n="nav.solution">How It Works</a>
+      <a href="#map-section" data-i18n="nav.map">Pod Map</a>
+      <a href="#species" data-i18n="nav.species">Birds &amp; Calls</a>
+      <a href="#bioscore" data-i18n="nav.bioscore">BioScore</a>
+      <a href="#data" data-i18n="nav.data">Our Data</a>
+    </nav>
+    <a class="nav-cta" href="#log" data-i18n="nav.cta">Log a sighting</a>
+  </div>
+</header>
+
+<main id="main">
+<a id="top"></a>
+
+<!-- ===================== HERO ===================== -->
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="6"/></svg>
+      <span data-i18n="hero.eyebrow">SG Green Plan 2030 · City in Nature</span>
+    </span>
+    <h1 data-i18n-html="hero.title">Singapore's forest birds are <em>stranded</em> 1.6 km apart.</h1>
+    <p class="hero-lede" data-i18n-html="hero.lede">
+      Our parks look connected on a map. To a Short-tailed Babbler, they are not. The
+      <strong>BioPod Corridor Network</strong> uses sound, native planting and the people already
+      walking the Park Connector Network to reopen the routes our forest birds have stopped using.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#log">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span data-i18n="hero.cta1">Log a sighting</span>
+      </a>
+      <a class="btn btn-ghost" href="#map-section" data-i18n="hero.cta2">Explore the pod map</a>
+    </div>
+
+    <div class="hook">
+      <div class="hook-top">
+        <button class="hook-btn" type="button" data-audio="audio/ambient-forest.mp3" aria-label="Play corridor audio">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="hook-meta">
+          <strong><span class="live-dot"></span><span data-i18n="hero.live.title">Listen to the corridor</span></strong>
+          <span data-i18n="hero.live.sub">Ambient audio from the Rifle Range Link pilot site</span>
+          <span class="play-missing" data-i18n="audio.missing">Audio file not yet added</span>
+        </div>
+      </div>
+      <p class="hook-note" data-i18n="hero.live.note">
+        Pilot simulation. Once the physical BioPods are deployed, this panel becomes a live stream from
+        the pod's own microphone — so anyone, anywhere, can hear whether the corridor is waking up.
+      </p>
+    </div>
+
+    <div class="hero-stats">
+      <div><strong>24</strong><span data-i18n="stat.1">sub-patches the Central Catchment has been split into</span></div>
+      <div><strong>1.6×–3.2×</strong><span data-i18n="stat.2">lower genetic diversity than intact Bornean forest</span></div>
+      <div><strong>&lt;1.6 km</strong><span data-i18n="stat.3">separates two babbler populations that no longer interbreed</span></div>
+      <div><strong>&lt;S$80</strong><span data-i18n="stat.4">estimated hardware cost per pod</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== PROBLEM ===================== -->
+<section id="problem" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="problem.tag">The Problem</span>
+      <h2 data-i18n="problem.title">Three barriers, one invisible crisis</h2>
+      <p data-i18n="problem.lede">Singapore has lost over 90% of its original primary forest. What remains is not one forest but many small ones, and the birds inside them have stopped moving between the fragments.</p>
+    </div>
+    <div class="problems">
+      <article class="pcard">
+        <div class="pnum">01</div>
+        <h3 data-i18n="problem.1.title">Habitat cut into pockets</h3>
+        <p data-i18n-html="problem.1.p1">The Central Catchment Nature Reserve is Singapore's largest reserve at 2,880 ha, but it is no longer continuous forest. Reservoirs, golf courses, expressways, firing ranges and roads have divided it into <b>24 separate sub-patches</b>.</p>
+        <p data-i18n="problem.1.p2">The Bukit Timah Expressway severed Bukit Timah Nature Reserve from the Central Catchment in the 1980s. The S$17 million Eco-Link@BKE reconnected them in 2013 — but it was designed for ground mammals like pangolins, civets and mousedeer. No comprehensive data confirms that understorey forest birds use it.</p>
+        <p class="src">Chope for Nature (2016); Federation of Ontario Naturalists</p>
+      </article>
+      <article class="pcard">
+        <div class="pnum">02</div>
+        <h3 data-i18n="problem.2.title">Isolation written into the DNA</h3>
+        <p data-i18n-html="problem.2.p1">A genome-wide study of <b>218 individual birds across six songbird species</b> found that the Short-tailed Babbler and Chestnut-winged Babbler have split into two genetically distinct populations <em>inside the Central Catchment itself</em>, separated by less than 1.6 km.</p>
+        <div class="stat-inline" data-i18n-html="problem.2.stat">The southern subpopulation is confined to just <b>483 ha</b>. It is small, inbreeding, and at heightened risk of local extinction.</div>
+        <p data-i18n-html="problem.2.p2">As the authors put it: <em>"Once extirpated, a species may never recolonize in the absence of source populations, even when habitat becomes suitable again."</em></p>
+        <p class="src">Cros et al. (2020), Evolutionary Applications 13(5):1026–1036</p>
+      </article>
+      <article class="pcard">
+        <div class="pnum">03</div>
+        <h3 data-i18n="problem.3.title">A wall made of noise</h3>
+        <p data-i18n-html="problem.3.p1">Forest birds listen before they move. Contact calls, flock movement and the ambient soundscape tell them whether a site is safe and occupied. Singapore's dominant road noise sits at <b>50–500 Hz</b>, masking exactly the frequencies native species use to communicate.</p>
+        <p data-i18n-html="problem.3.p2">The Park Connector stretches between forest fragments are acoustically dead — traffic and construction, not birdsong. To a babbler deciding whether to cross, silence reads as <em>empty</em>, and empty reads as <em>dangerous</em>.</p>
+        <p class="src">Acoustic Restoration review, PMC9321842 (2022)</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SOLUTION ===================== -->
+<section id="solution" class="deep">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="sol.tag">The Solution</span>
+      <h2 data-i18n="sol.title">The BioPod Corridor Network</h2>
+      <p data-i18n="sol.lede">Solar-powered ecological pods placed at roughly 100–150 m intervals along the existing Park Connector Network, so that each pod is audible and visible from the next. Not destinations — stepping stones.</p>
+    </div>
+    <div class="comps">
+      <article class="comp">
+        <svg class="comp-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 20v8l-6 4V16l6 4z"/><path d="M18 20h6l8-7v22l-8-7h-6"/><path d="M37 17a10 10 0 0 1 0 14M41 12a17 17 0 0 1 0 24"/></svg>
+        <h3 data-i18n="sol.1.title">1 · Acoustic activation</h3>
+        <p data-i18n="sol.1.p">A weatherproof speaker driven by an ESP32 microcontroller plays verified native contact calls during natural activity windows.</p>
+        <ul>
+          <li data-i18n-html="sol.1.li1"><b>Timing:</b> 06:00–08:00 and 18:00–20:00, at varying intervals rather than a continuous loop</li>
+          <li data-i18n-html="sol.1.li2"><b>Volume:</b> 65–75 dB at 1 m, natural vocalisation level</li>
+          <li data-i18n-html="sol.1.li3"><b>Direction:</b> aimed into adjacent vegetation, not at the footpath</li>
+          <li data-i18n-html="sol.1.li4"><b>Range:</b> 15–30 m to the forest edge</li>
+          <li data-i18n-html="sol.1.li5"><b>Power:</b> 5 W solar panel and 18650 LiPo pack, 3–5 days autonomy without sun</li>
+        </ul>
+      </article>
+      <article class="comp">
+        <svg class="comp-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 40V20"/><path d="M24 26c0-6 4-11 10-13 0 8-4 12-10 13z"/><path d="M24 33c0-5-3.5-9-8.5-10.5C15.5 29 19 32 24 33z"/><path d="M12 40h24"/></svg>
+        <h3 data-i18n="sol.2.title">2 · Native micro-garden</h3>
+        <p data-i18n="sol.2.p">A 5–10 m² native planting patch around every pod, so birds drawn in by sound actually find food and cover. Without it, the sound alone would be an ecological trap.</p>
+        <ul>
+          <li data-i18n-html="sol.2.li1"><b>Structure:</b> three-tier layering — groundcover, shrub (0.5–2 m), small canopy (3–5 m)</li>
+          <li data-i18n-html="sol.2.li2"><b>Acoustics:</b> dense foliage attenuates traffic noise by 3–5 dB</li>
+          <li data-i18n-html="sol.2.li3"><b>Microclimate:</b> mulch, moss and leaf litter recreate cool, humid understorey conditions</li>
+          <li data-i18n-html="sol.2.li4"><b>Scent:</b> decomposing litter and native plant VOCs produce a forest scent signature</li>
+          <li data-i18n-html="sol.2.li5"><b>Safety:</b> dense low shrubs give escape cover from aerial predators</li>
+        </ul>
+      </article>
+      <article class="comp">
+        <svg class="comp-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><rect x="28" y="7" width="13" height="13" rx="2"/><rect x="7" y="28" width="13" height="13" rx="2"/><path d="M28 28h5v5h-5zM36 28h5M28 36h5v5M36 36h5v5"/></svg>
+        <h3 data-i18n="sol.3.title">3 · Citizen science QR loop</h3>
+        <p data-i18n="sol.3.p">A weatherproof QR panel on every pod. No app, no registration, under 30 seconds — joggers, cyclists and dog walkers become the monitoring network.</p>
+        <ul>
+          <li data-i18n-html="sol.3.li1"><b>Log:</b> species, count and behaviour, plotted live on a public map</li>
+          <li data-i18n-html="sol.3.li2"><b>Listen:</b> a narrated soundwalk in English, Mandarin, Malay and Tamil</li>
+          <li data-i18n-html="sol.3.li3"><b>Track:</b> a weekly Corridor BioScore from 0–100</li>
+          <li data-i18n-html="sol.3.li4"><b>Contribute:</b> logs formatted to feed NParks' SGBioAtlas schema</li>
+        </ul>
+      </article>
+    </div>
+    <div class="ethics">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      <div>
+        <h4 data-i18n="ethics.title">Contact calls only — never territorial song</h4>
+        <p data-i18n-html="ethics.p">Playing territorial or mating song causes stress, aggressive searching and wasted energy in wild birds. BioPods broadcast only contact and flock calls, which signal <em>"others of my species are safe here"</em> and carry no such risk. This follows the American Birding Association's ethical playback guidelines and was independently recommended by both expert groups we consulted.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MAP (above species) ===================== -->
+<section id="map-section">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="map.tag">Pod Map</span>
+      <h2 data-i18n="map.title">Find a pod, meet its birds</h2>
+      <p data-i18n="map.lede">Hover over any pod for a quick overview. Click it to see every species recorded there, with their calls. Pods sit along four priority fragmentation gaps, shortlisted by overlaying the Cros et al. (2020) gene-flow barrier map, NParks' Park Connector layer and eBird Singapore density data.</p>
+    </div>
+
+    <div id="map" role="application" aria-label="Interactive map of BioPod sites in Singapore"></div>
+
+    <p class="map-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span data-i18n="map.hint">Hover a pod for an overview · click it for full species detail · click the map once before scrolling to zoom</span>
+    </p>
+
+    <div class="map-legend">
+      <span><i class="dot" style="background:#c65d3b"></i> <span data-i18n="map.leg1">Highest priority gap</span></span>
+      <span><i class="dot" style="background:#e0a458"></i> <span data-i18n="map.leg2">Priority gap</span></span>
+      <span><i class="dot" style="background:#357a53"></i> <span data-i18n="map.leg3">Secondary gap</span></span>
+      <span><i class="dot" style="background:#8fc79a"></i> <span data-i18n="map.leg4">BioPod site</span></span>
+    </div>
+
+    <h3 style="margin-top:44px" data-i18n="map.podsTitle">All pilot pods</h3>
+    <div class="pod-strip" id="podStrip"></div>
+
+    <div class="todo">
+      <b>Team note:</b> pod coordinates and the species listed at each pod are placeholders drawn from the
+      proposal's gap descriptions. Replace them in <code>content.js</code> (the <code>PODS</code> array)
+      once Jun Yi's strategic location plot and the "bird species for map" list are finalised.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SPECIES ===================== -->
+<section id="species" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="sp.tag">Birds &amp; Calls</span>
+      <h2 data-i18n="sp.title">Who we are calling back</h2>
+      <p data-i18n="sp.lede">Four target species chosen from the literature, plus two sentinel species whose calls draw mixed flocks. Select any bird for its full profile, recordings, and the pods where it has been found.</p>
+    </div>
+
+    <div class="filters" role="group" aria-label="Filter species">
+      <button class="chip" type="button" data-filter="all" aria-pressed="true" data-i18n="sp.f.all">All species</button>
+      <button class="chip" type="button" data-filter="target" aria-pressed="false" data-i18n="sp.f.target">Target species</button>
+      <button class="chip" type="button" data-filter="isolated" aria-pressed="false" data-i18n="sp.f.isolated">Genetically isolated</button>
+      <button class="chip" type="button" data-filter="sentinel" aria-pressed="false" data-i18n="sp.f.sentinel">Sentinel species</button>
+    </div>
+
+    <div class="species-grid" id="speciesGrid"></div>
+
+    <div class="todo">
+      <b>Photos still needed.</b> Each card shows a placeholder until you add an image. Put files in an
+      <code>images/</code> folder and set the <code>photo</code> field for each species in
+      <code>content.js</code>. Check the licence and credit the photographer — reliable sourcing is graded.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== PLANTING ===================== -->
+<section id="planting">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="pl.tag">The Planting</span>
+      <h2 data-i18n="pl.title">Sound is the invitation. Habitat is the reason to stay.</h2>
+      <p data-i18n="pl.lede">Both expert groups we consulted made the same point: habitat quality is the foundation, sound is the incentive. A bird may investigate because of a call, but it will only keep using the corridor if food, shelter and protection are reliably there.</p>
+    </div>
+    <div class="layers">
+      <div class="layer-row">
+        <div class="layer-bar" style="width:26%;background:var(--forest-600)"></div>
+        <div class="layer-txt"><strong data-i18n="pl.t3">Climbing / small canopy — 2 to 5 m</strong><span data-i18n="pl.t3s">Ficus pumila trained over the pod frame or a trellis</span></div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-bar" style="width:52%;background:var(--forest-500)"></div>
+        <div class="layer-txt"><strong data-i18n="pl.t2">Shrub layer — 0.5 to 2 m</strong><span data-i18n="pl.t2s">Ixora, Melastoma, Heliconia — the critical babbler layer</span></div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-bar" style="width:78%;background:var(--moss)"></div>
+        <div class="layer-txt"><strong data-i18n="pl.t1">Groundcover — 0 to 0.3 m</strong><span data-i18n="pl.t1s">Philydrum and native sedges holding moisture and leaf litter</span></div>
+      </div>
+    </div>
+    <div class="plants" id="plantGrid"></div>
+  </div>
+</section>
+
+<!-- ===================== BIOSCORE ===================== -->
+<section id="bioscore" class="deep">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="bs.tag">Corridor Health</span>
+      <h2 data-i18n="bs.title">The Corridor BioScore</h2>
+      <p data-i18n="bs.lede">A weekly 0–100 index of acoustic and observed biodiversity richness per corridor stretch, built from community sighting logs and passive monitoring. It turns a slow ecological process into something a jogger can watch change.</p>
+    </div>
+    <div class="score-wrap">
+      <div class="score-card">
+        <svg class="score-ring" viewBox="0 0 120 120" role="img" aria-label="Current corridor BioScore: 62 out of 100">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(143,199,154,.18)" stroke-width="11"/>
+          <circle id="scoreArc" cx="60" cy="60" r="52" fill="none" stroke="#8fc79a" stroke-width="11" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/>
+          <text class="score-val" x="60" y="63" text-anchor="middle">62</text>
+          <text class="score-lab" x="60" y="80" text-anchor="middle">BIOSCORE</text>
+        </svg>
+        <h3 data-i18n="bs.card.title">Rifle Range Link stretch</h3>
+        <p data-i18n="bs.card.sub">Week 30, 2026 · up 9 points since deployment</p>
+      </div>
+      <div class="trend">
+        <h3 data-i18n="bs.trend.title">Twelve weeks of corridor recovery</h3>
+        <p class="sub" data-i18n="bs.trend.sub">Weekly BioScore since the pilot pods went live</p>
+        <svg class="spark" id="spark" viewBox="0 0 620 180" preserveAspectRatio="none" role="img" aria-label="Chart showing BioScore rising from 44 to 62 over twelve weeks"></svg>
+        <div class="metrics">
+          <div><strong id="mSight">0</strong><span data-i18n="bs.m1">sightings logged</span></div>
+          <div><strong>6</strong><span data-i18n="bs.m2">species detected</span></div>
+          <div><strong>+9</strong><span data-i18n="bs.m3">BioScore change</span></div>
+          <div><strong>12</strong><span data-i18n="bs.m4">weeks monitored</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="todo" style="background:rgba(224,164,88,.1);border-color:var(--amber)">
+      <b style="color:var(--amber)">Illustrative demo data.</b> These figures show how the BioScore would
+      behave once pods are deployed. They are not real observations. Keep this label visible.
+    </div>
+    <div style="margin-top:34px">
+      <h3 data-i18n="bs.metrics.title">What actually gets measured</h3>
+      <p style="color:rgba(217,234,217,.82);max-width:62ch" data-i18n="bs.metrics.lede">The NParks ecologist panel was explicit that counting bird sightings alone is not enough. The BioScore therefore blends several indicators, each of which they recommended:</p>
+      <div class="criteria">
+        <div class="crit" style="background:rgba(255,255,255,.05);border-color:rgba(143,199,154,.24)">
+          <strong style="color:var(--leaf)" data-i18n="bs.i1.t">Species diversity</strong>
+          <p style="color:rgba(217,234,217,.82)" data-i18n="bs.i1.p">How many distinct species are recorded at each pod over time, not just how many birds.</p>
+        </div>
+        <div class="crit" style="background:rgba(255,255,255,.05);border-color:rgba(143,199,154,.24)">
+          <strong style="color:var(--leaf)" data-i18n="bs.i2.t">Foraging activity</strong>
+          <p style="color:rgba(217,234,217,.82)" data-i18n="bs.i2.p">Whether birds are feeding in the micro-garden or merely passing through — the test of whether it is habitat or decoration.</p>
+        </div>
+        <div class="crit" style="background:rgba(255,255,255,.05);border-color:rgba(143,199,154,.24)">
+          <strong style="color:var(--leaf)" data-i18n="bs.i3.t">Movement between nodes</strong>
+          <p style="color:rgba(217,234,217,.82)" data-i18n="bs.i3.p">Detected via eBird and SGBioAtlas clustering analysis. This is the measure that speaks directly to genetic isolation.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== LOG ===================== -->
+<section id="log" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="log.tag">Citizen Science</span>
+      <h2 data-i18n="log.title">You just walked past a data point</h2>
+      <p data-i18n="log.lede">Twenty seconds. No app, no account. Every log helps researchers see whether forest birds are starting to use these corridors again.</p>
+    </div>
+    <div class="form-grid">
+      <form class="log" id="sightingForm" novalidate>
+        <div class="field">
+          <label for="pod" data-i18n-html="log.f.pod">Which BioPod? <span class="hint">printed on the panel you scanned</span></label>
+          <select id="pod" name="pod" required></select>
+        </div>
+        <div class="field">
+          <label for="species" data-i18n="log.f.species">What did you see or hear?</label>
+          <select id="species" name="species" required></select>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="count" data-i18n="log.f.count">How many?</label>
+            <input type="number" id="count" name="count" min="1" max="99" value="1" required>
+          </div>
+          <div class="field">
+            <label for="when" data-i18n="log.f.when">When?</label>
+            <input type="time" id="when" name="when">
+          </div>
+        </div>
+        <div class="field">
+          <label data-i18n-html="log.f.behaviour">What was it doing? <span class="hint">select any</span></label>
+          <div class="behav" id="behavGroup"></div>
+        </div>
+        <div class="field">
+          <label for="notes" data-i18n-html="log.f.notes">Anything else? <span class="hint">optional</span></label>
+          <textarea id="notes" name="notes"></textarea>
+        </div>
+        <div class="field">
+          <label for="photo" data-i18n-html="log.f.photo">Add a photo <span class="hint">optional — helps confirm the ID</span></label>
+          <input type="file" id="photo" name="photo" accept="image/*" capture="environment">
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%" data-i18n="log.f.submit">Submit sighting</button>
+        <div class="toast" id="toast" role="status"></div>
+        <p class="form-note" data-i18n-html="log.f.privacy">We collect the pod ID, species, count, time and any notes or photo you choose to add. We do not collect your name, email or precise location. See <a href="#data">how your data is used</a>.</p>
+      </form>
+      <aside class="recent">
+        <h3 data-i18n="log.recent.title">Recent sightings on this corridor</h3>
+        <p class="sub" data-i18n="log.recent.sub">Demo entries — yours will appear at the top</p>
+        <ul class="sight-list" id="sightList"></ul>
+      </aside>
+    </div>
+    <div class="todo">
+      <b>Not yet connected to a backend.</b> Submissions display on this page only. Before the pilot, point
+      this form at a Google Form endpoint — instructions are in GUIDE.md.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== DATA ===================== -->
+<section id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="data.tag">Our Data</span>
+      <h2 data-i18n="data.title">What happens to what you log</h2>
+      <p data-i18n="data.lede">Every sighting becomes part of a georeferenced, time-stamped record of bird activity across the corridor — exactly the fine-resolution data the Cros et al. (2020) authors identified as needed to evaluate whether corridor interventions are working.</p>
+    </div>
+    <div class="data-cols">
+      <div class="dbox">
+        <h4 data-i18n="data.1.t">Where it goes</h4>
+        <p data-i18n-html="data.1.p1">BioPod logs are formatted to feed into the existing data schema of <a href="https://biome.nparks.gov.sg" target="_blank" rel="noopener">SGBioAtlas</a>, NParks' crowd-sourced biodiversity platform integrated with the national BIOME database.</p>
+        <p data-i18n="data.1.p2">The platform already has an active volunteer base, and Garden Bird Count events have drawn 400+ participants since 2015. BioPod plugs into that culture rather than competing with it.</p>
+      </div>
+      <div class="dbox">
+        <h4 data-i18n="data.2.t">What researchers can do with it</h4>
+        <ul>
+          <li data-i18n="data.2.l1">Detect whether target forest species are beginning to appear at pod locations at all</li>
+          <li data-i18n="data.2.l2">Track whether species diversity per corridor stretch improves over months and years</li>
+          <li data-i18n="data.2.l3">Compare pod-equipped stretches against untreated control stretches</li>
+          <li data-i18n="data.2.l4">Feed movement data into the gene-flow question Cros et al. left open</li>
+        </ul>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <h4 data-i18n="disc.title">Please read this before you rely on anything here</h4>
+      <p data-i18n-html="disc.p1"><strong>This is a student project.</strong> The BioPod Corridor Network was designed by six students for the BL6131 Applied Biology sustainability project. It is a proposal and a prototype, not a deployed NParks programme.</p>
+      <p data-i18n-html="disc.p2"><strong>We are not affiliated with NParks.</strong> We consulted an experienced NParks raptor watcher and a panel of NParks ecologists and urban redesign specialists, and their advice shaped this design — but neither has endorsed the project, and no data-sharing agreement is in place. The SGBioAtlas integration described above is a proposed pathway, not an existing one.</p>
+      <p data-i18n-html="disc.p3"><strong>Sighting data and BioScore figures shown here are illustrative.</strong> They demonstrate how the system would work once deployed, and are not real observations. The "listen to the corridor" panel is a pilot simulation, not a live stream.</p>
+      <p data-i18n-html="disc.p4"><strong>Bird welfare.</strong> All playback described here uses contact and flock calls only, during dawn and dusk windows, at natural volume. If you use call playback yourself, please follow the American Birding Association's ethical guidelines — broadcasting territorial song at wild birds causes real stress.</p>
+      <p data-i18n-html="disc.p5"><strong>Recordings.</strong> Bird calls on this site come from the Xeno-Canto archive and remain the property of their original recordists, used under their respective Creative Commons licences. Catalogue numbers are shown with each recording.</p>
+    </div>
+
+    <h3 style="margin-top:52px" data-i18n="refs.title">Sources</h3>
+    <ol class="refs">
+      <li>Cros, E., Ng, E.Y.X., Oh, R.R.Y., et al. (2020). Fine-scale barriers to connectivity across a fragmented South-East Asian landscape in six songbird species. <em>Evolutionary Applications</em>, 13(5), 1026–1036. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7232758/" target="_blank" rel="noopener">PMC7232758</a></li>
+      <li>Acoustic Restoration: Using Soundscapes to Benchmark and Fast-Track Recovery of Ecological Communities (2022). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9321842/" target="_blank" rel="noopener">PMC9321842</a></li>
+      <li>Chope for Nature (2016). <em>Our Nature Reserves: It Is Fragmented</em>. <a href="https://www.chopefornature.org/our-nature-reserves/it-is-fragmented/" target="_blank" rel="noopener">chopefornature.org</a></li>
+      <li>Chng, S. &amp; Davison, G. (2012). Ecological performance of the Park Connector Network for forest-dependent fauna. NParks.</li>
+      <li>Tanuwidjaja, G. &amp; Gunawan, R. (2011). Design intent and recreational function of Singapore's Park Connector Network.</li>
+      <li>Xeno-Canto Foundation. Singapore bird sound archive. <a href="https://xeno-canto.org" target="_blank" rel="noopener">xeno-canto.org</a></li>
+      <li>Bird Calls of Singapore (T. Ramesh, 2025). <a href="https://singaporebirds.com" target="_blank" rel="noopener">singaporebirds.com</a></li>
+      <li>NParks SGBioAtlas / BIOME biodiversity platform. <a href="https://biome.nparks.gov.sg" target="_blank" rel="noopener">biome.nparks.gov.sg</a></li>
+      <li>US Patent 8,199,923 — Active Control of Unwanted Noise Signal. USPTO.</li>
+      <li>Expert consultation: Jacky Soh, experienced raptor watcher and bird expert, NParks (June 2026).</li>
+      <li>Expert consultation: panel of NParks ecologists, urban redesign and animal specialists (June 2026).</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>BioPod Corridor Network</h4>
+        <p style="margin-bottom:10px" data-i18n="foot.blurb">Reconnecting Singapore's fragmented forest bird populations through acoustic restoration, native planting and citizen science.</p>
+        <p style="font-size:.81rem">Team Temperate · BL6131 Applied Biology Sustainability Project<br>Jun Yi · Zhe Dian · Mokanan · Abhiroop · Shueh En · Nicholas</p>
+      </div>
+      <div>
+        <h4 data-i18n="foot.explore">Explore</h4>
+        <ul>
+          <li><a href="#problem" data-i18n="nav.problem">The Problem</a></li>
+          <li><a href="#solution" data-i18n="nav.solution">How It Works</a></li>
+          <li><a href="#map-section" data-i18n="nav.map">Pod Map</a></li>
+          <li><a href="#species" data-i18n="nav.species">Birds &amp; Calls</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="foot.take">Take part</h4>
+        <ul>
+          <li><a href="#log" data-i18n="nav.cta">Log a sighting</a></li>
+          <li><a href="#data" data-i18n="foot.dataUse">How we use data</a></li>
+          <li><a href="https://biome.nparks.gov.sg" target="_blank" rel="noopener">NParks SGBioAtlas</a></li>
+          <li><a href="https://xeno-canto.org" target="_blank" rel="noopener">Xeno-Canto archive</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bot" data-i18n="foot.legal">A student project aligned with the SG Green Plan 2030 — City in Nature. Not affiliated with or endorsed by NParks. Bird recordings remain the property of their original recordists.</div>
+  </div>
+</footer>
+
+<div class="detail-back" id="detailBack" role="dialog" aria-modal="true" aria-label="Species detail">
+  <div class="detail" id="detail"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
