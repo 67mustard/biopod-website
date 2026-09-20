@@ -1,18 +1,18 @@
 /* ============================================================================
    BioPod Corridor Network — BEHAVIOUR
    ----------------------------------------------------------------------------
-   You should not normally need to edit this file. All text and data lives in
-   content.js. This file just wires it up: the map, the species pages, the
-   audio players, the language switcher and the sighting form.
+   You shouldn't normally need to edit this file. All text and data lives in
+   content.js.
+
+   ⚠ NEVER open this in Microsoft Word — it will replace straight quotes with
+   curly quotes and break everything. Use Notepad or VS Code.
    ============================================================================ */
 
 (function () {
   "use strict";
 
   /* ---------------------------------------------------------------------
-     LANGUAGE
-     English is captured from the HTML on first load, so it never needs to
-     be duplicated in content.js.
+     LANGUAGE — English is captured from the HTML on load.
      --------------------------------------------------------------------- */
 
   var lang = "en";
@@ -20,22 +20,21 @@
 
   function captureEnglish() {
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
-      EN[el.getAttribute("data-i18n")] = el.textContent;
+      var k = el.getAttribute("data-i18n");
+      if (EN[k] == null) EN[k] = el.textContent;
     });
     document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
-      EN[el.getAttribute("data-i18n-html")] = el.innerHTML;
+      var k = el.getAttribute("data-i18n-html");
+      if (EN[k] == null) EN[k] = el.innerHTML;
     });
     Object.keys(EN_EXTRA).forEach(function (k) { EN[k] = EN_EXTRA[k]; });
   }
 
-  // t("some.key") returns the string in the current language,
-  // falling back to English if a translation is missing.
   function t(key) {
     if (lang !== "en" && T[lang] && T[lang][key] != null) return T[lang][key];
     return EN[key] != null ? EN[key] : key;
   }
 
-  // pick() handles the {en, zh, ms, ta} objects used in SPECIES / PODS / PLANTS
   function pick(obj) {
     if (!obj) return "";
     return obj[lang] || obj.en || "";
@@ -55,14 +54,13 @@
       b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === next));
     });
 
-    // re-render everything built from data
     renderSpecies();
     renderPods();
     renderPlants();
     renderFormOptions();
-    renderDemoSightings();
+    renderSightings();
     rebuildMapLabels();
-    if (openSpeciesId) openDetail(openSpeciesId);   // keep detail page in sync
+    if (openSpeciesId) openDetail(openSpeciesId);
   }
 
   document.querySelectorAll(".lang").forEach(function (btn) {
@@ -73,10 +71,33 @@
 
 
   /* ---------------------------------------------------------------------
+     MOBILE MENU
+     --------------------------------------------------------------------- */
+
+  var menuBtn = document.getElementById("menuBtn");
+  var mobileNav = document.getElementById("mobileNav");
+
+  if (menuBtn && mobileNav) {
+    menuBtn.addEventListener("click", function () {
+      var open = mobileNav.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    mobileNav.querySelectorAll("a").forEach(function (a) {
+      a.addEventListener("click", function () {
+        mobileNav.classList.remove("open");
+        menuBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+
+  /* ---------------------------------------------------------------------
      AUDIO
-     One shared <audio> element, so starting a new call stops the old one.
-     If a file is missing the button reveals a note instead of failing
-     silently — that way gaps are obvious while you're still sourcing files.
+     ---------------------------------------------------------------------
+     A button's data-audio is either a direct file path, or one of the
+     keywords AMBIENT / TRAFFIC. Keywords expand to the candidate lists in
+     content.js and are tried one by one until something plays — so the
+     ambient track works whether the file is .mp3, .wav, .m4a or .ogg.
      --------------------------------------------------------------------- */
 
   var player = new Audio();
@@ -87,14 +108,27 @@
 
   function resetBtn(btn) { if (btn) btn.innerHTML = ICON_PLAY; }
 
+  function sourcesFor(value) {
+    if (value === "AMBIENT") return (typeof AMBIENT_FILES !== "undefined") ? AMBIENT_FILES.slice() : [];
+    if (value === "TRAFFIC") return (typeof TRAFFIC_FILES !== "undefined") ? TRAFFIC_FILES.slice() : [];
+    return [value];
+  }
+
+  // Try each candidate in turn. Resolves on the first one that plays.
+  function tryPlay(list, i) {
+    i = i || 0;
+    if (i >= list.length) return Promise.reject(new Error("no playable source"));
+    player.src = list[i];
+    return player.play().catch(function () { return tryPlay(list, i + 1); });
+  }
+
   function bindAudio(btn) {
     btn.addEventListener("click", function (ev) {
-      ev.stopPropagation();                       // don't trigger the card behind it
-      var src = btn.getAttribute("data-audio");
-      var host = btn.closest(".rec, .hook-top, .player");
+      ev.stopPropagation();
+      var host = btn.closest(".rec, .hook-top, .ab-play");
       var note = host ? host.querySelector(".play-missing") : null;
 
-      if (activeBtn === btn && !player.paused) {  // pressing the same button pauses
+      if (activeBtn === btn && !player.paused) {
         player.pause();
         resetBtn(btn);
         activeBtn = null;
@@ -103,9 +137,8 @@
 
       resetBtn(activeBtn);
       activeBtn = btn;
-      player.src = src;
 
-      player.play().then(function () {
+      tryPlay(sourcesFor(btn.getAttribute("data-audio"))).then(function () {
         btn.innerHTML = ICON_PAUSE;
         if (note) note.classList.remove("show");
       }).catch(function () {
@@ -132,7 +165,7 @@
      SPECIES CARDS
      --------------------------------------------------------------------- */
 
-  var PLACEHOLDER_SVG =
+  var PLACEHOLDER =
     '<div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
     '<path d="M3 21c4-8 9-12 18-13-2 9-7 13-13 13H3z"/><circle cx="17" cy="6" r="1"/></svg>Photo to be added</div>';
 
@@ -151,13 +184,13 @@
       var card = document.createElement("button");
       card.type = "button";
       card.className = "sp";
-      card.setAttribute("data-tags", sp.tags.join(" "));
       card.hidden = !(currentFilter === "all" || sp.tags.indexOf(currentFilter) !== -1);
 
       var isSentinel = sp.tags.indexOf("sentinel") !== -1;
+      // focus controls which part of a photo survives the crop — see content.js
       var photo = sp.photo
-        ? '<img src="' + sp.photo + '" alt="' + pick(sp.name) + '">'
-        : PLACEHOLDER_SVG;
+        ? '<img src="' + sp.photo + '" alt="' + pick(sp.name) + '" style="object-position:' + (sp.focus || "center") + '">'
+        : PLACEHOLDER;
 
       card.innerHTML =
         '<div class="sp-photo">' +
@@ -190,7 +223,7 @@
 
 
   /* ---------------------------------------------------------------------
-     SPECIES DETAIL PAGE (eBird-style)
+     SPECIES DETAIL PAGE
      --------------------------------------------------------------------- */
 
   var detailBack = document.getElementById("detailBack");
@@ -202,15 +235,15 @@
     var sp = speciesById(id);
     if (!sp) return;
 
-    if (!openSpeciesId) {                    // only capture on first open
+    if (!openSpeciesId) {
       scrollY = window.scrollY;
       document.body.style.overflow = "hidden";
     }
     openSpeciesId = id;
 
     var photo = sp.photo
-      ? '<img src="' + sp.photo + '" alt="' + pick(sp.name) + '">'
-      : PLACEHOLDER_SVG;
+      ? '<img src="' + sp.photo + '" alt="' + pick(sp.name) + '" style="object-position:' + (sp.focus || "center") + '">'
+      : PLACEHOLDER;
 
     var recs = sp.recs.map(function (r) {
       return '<div class="rec">' +
@@ -233,8 +266,7 @@
       ? '<p style="font-size:.78rem;color:var(--muted);margin-top:10px">' + sp.photoCredit + '</p>' : "";
 
     detailEl.innerHTML =
-      '<div class="detail-hero">' +
-        photo +
+      '<div class="detail-hero">' + photo +
         '<button class="detail-close" type="button" aria-label="' + t("d.close") + '">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
         '</button>' +
@@ -275,7 +307,7 @@
   }
 
   detailBack.addEventListener("click", function (e) {
-    if (e.target === detailBack) closeDetail();       // click the dark area to close
+    if (e.target === detailBack) closeDetail();
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && openSpeciesId) closeDetail();
@@ -291,18 +323,19 @@
     if (!grid) return;
     grid.innerHTML = "";
     PLANTS.forEach(function (p, i) {
+      var last = (i === PLANTS.length - 1);
       var el = document.createElement("article");
       el.className = "plant";
-      if (i === PLANTS.length - 1) {                 // last card is the summary
+      if (last) {
         el.style.background = "var(--forest-800)";
         el.style.borderColor = "transparent";
         el.style.color = "var(--pale)";
       }
       el.innerHTML =
         '<span class="tier">' + pick(p.tier) + '</span>' +
-        '<h4' + (i === PLANTS.length - 1 ? ' style="color:#fff"' : '') + '>' + pick(p.name) + '</h4>' +
+        '<h4' + (last ? ' style="color:#fff"' : '') + '>' + pick(p.name) + '</h4>' +
         (p.sci ? '<p class="sci">' + p.sci + '</p>' : '') +
-        '<p' + (i === PLANTS.length - 1 ? ' style="color:rgba(217,234,217,.85)"' : '') + '>' + pick(p.text) + '</p>';
+        '<p' + (last ? ' style="color:rgba(217,234,217,.85)"' : '') + '>' + pick(p.text) + '</p>';
       grid.appendChild(el);
     });
   }
@@ -332,11 +365,10 @@
   }
 
   function popupHTML(pod) {
-    var names = podSpeciesNames(pod);
     return '<div class="pod-pop">' +
       '<h4>' + pod.code + ' · ' + pick(pod.name) + '</h4>' +
       '<p class="loc">' + pick(pod.loc) + '</p>' +
-      '<p class="sp-line"><b>' + t("d.pods") + '</b>' + names.join(", ") + '</p>' +
+      '<p class="sp-line"><b>' + t("d.pods") + '</b>' + podSpeciesNames(pod).join(", ") + '</p>' +
       '<button type="button" data-openpod="' + pod.code + '">' + t("sp.more") + '</button>' +
     '</div>';
   }
@@ -347,12 +379,32 @@
 
     map = L.map("map", { scrollWheelZoom: false }).setView([1.3560, 103.7900], 12);
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-      maxZoom: 19
-    }).addTo(map);
+    /* Basemap tiles — Esri, free and no API key.
+       Why not OpenStreetMap or CARTO?
+         · CARTO now requires a paid API key.
+         · OSM's volunteer servers block pages opened directly from your hard
+           drive (file://), which is what you do when you double-click
+           index.html. That's the "403 not following the tile usage policy"
+           error. Esri works both locally and once hosted.
+       Two layers so you can switch to satellite — useful for the video, where
+       you can actually see the BKE cutting between the two reserves. */
 
-    // faint line joining pods that share a gap, to show the stepping-stone chain
+    var mapLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri", maxZoom: 19
+      }).addTo(map);
+
+    var satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri", maxZoom: 19
+      });
+
+    L.control.layers(
+      { "Map": mapLayer, "Satellite": satelliteLayer },
+      null,
+      { position: "topright" }
+    ).addTo(map);
+
     var byGap = {};
     PODS.forEach(function (p) { (byGap[p.gap] = byGap[p.gap] || []).push([p.lat, p.lng]); });
     Object.keys(byGap).forEach(function (g) {
@@ -362,9 +414,9 @@
     });
 
     PODS.forEach(function (pod) {
+      var base = pod.gap === 1 ? 12 : 10;
       var m = L.circleMarker([pod.lat, pod.lng], {
-        radius: pod.gap === 1 ? 12 : 10,
-        color: "#fff", weight: 2.5,
+        radius: base, color: "#fff", weight: 2.5,
         fillColor: GAP_COLOUR[pod.gap], fillOpacity: .95
       }).addTo(map);
 
@@ -372,12 +424,10 @@
       m.bindPopup(popupHTML(pod));
       markers[pod.code] = m;
 
-      // grow slightly on hover so it's obvious the pod is interactive
-      m.on("mouseover", function () { m.setStyle({ radius: pod.gap === 1 ? 15 : 13 }); });
-      m.on("mouseout",  function () { m.setStyle({ radius: pod.gap === 1 ? 12 : 10 }); });
+      m.on("mouseover", function () { m.setStyle({ radius: base + 3 }); });
+      m.on("mouseout",  function () { m.setStyle({ radius: base }); });
     });
 
-    // "View full profile" inside a popup opens the first species at that pod
     map.on("popupopen", function (e) {
       var btn = e.popup.getElement().querySelector("[data-openpod]");
       if (!btn) return;
@@ -387,7 +437,6 @@
       });
     });
 
-    // scroll-to-zoom only after the user clicks the map, so the page still scrolls
     map.on("click", function () { map.scrollWheelZoom.enable(); });
     map.on("mouseout", function () { map.scrollWheelZoom.disable(); });
   }
@@ -487,50 +536,52 @@
 
 
   /* ---------------------------------------------------------------------
-     SIGHTING FORM
-     No backend yet — submissions render to the list on this page only.
-     See GUIDE.md for how to connect a Google Form.
+     SIGHTING FORM — no backend yet, see GUIDE.md
      --------------------------------------------------------------------- */
 
   var BEHAVIOURS = ["foraging", "perching", "calling", "flying", "planting"];
   var sightings = [];
-  var baseCount = 1247;                     // demo baseline for the metrics strip
+  var baseCount = 1247;
 
   function renderFormOptions() {
-    var podSel = document.getElementById("pod");
-    var spSel = document.getElementById("species");
+    // NOTE: these ids are logPod / logSpecies, NOT pod / species.
+    // There are <section id="species"> and <section id="..."> elements on the
+    // page, and getElementById would return the section instead of the form
+    // field — which wipes out the whole Birds & Calls section.
+    var podSel = document.getElementById("logPod");
+    var spSel = document.getElementById("logSpecies");
     var behav = document.getElementById("behavGroup");
     if (!podSel || !spSel || !behav) return;
 
     podSel.innerHTML = '<option value="">' + t("log.selectPod") + "</option>" +
-      PODS.map(function (p) {
-        return '<option>' + p.code + " · " + pick(p.name) + "</option>";
-      }).join("");
+      PODS.map(function (p) { return "<option>" + p.code + " · " + pick(p.name) + "</option>"; }).join("");
 
     spSel.innerHTML = '<option value="">' + t("log.selectSpecies") + "</option>" +
       SPECIES.map(function (s) { return "<option>" + pick(s.name) + "</option>"; }).join("") +
-      '<option>' + t("log.other") + "</option>" +
-      '<option>' + t("log.unsure") + "</option>";
+      "<option>" + t("log.other") + "</option>" +
+      "<option>" + t("log.unsure") + "</option>";
 
     behav.innerHTML = BEHAVIOURS.map(function (b) {
       return '<label><input type="checkbox" name="behaviour" value="' + t("behav." + b) + '"> ' + t("behav." + b) + "</label>";
     }).join("");
   }
 
-  function renderDemoSightings() {
+  function renderSightings() {
     var list = document.getElementById("sightList");
     if (!list) return;
     list.innerHTML = "";
-    // user's own entries first, then the demo ones
-    sightings.concat(DEMO.map(function (d) {
+
+    var demo = DEMO.map(function (d) {
       var sp = speciesById(d.sp);
       var pod = PODS.filter(function (p) { return p.code === d.pod; })[0];
       return {
         species: sp ? pick(sp.name) : d.sp,
-        pod: d.pod + " · " + (pod ? pick(pod.name) : ""),
+        pod: d.pod + (pod ? " · " + pick(pod.name) : ""),
         count: d.n, behaviours: [d.behav], when: d.time, notes: ""
       };
-    })).forEach(function (s) {
+    });
+
+    sightings.concat(demo).forEach(function (s) {
       var li = document.createElement("li");
       var b = document.createElement("b");
       b.textContent = s.species + " ×" + s.count;
@@ -540,7 +591,8 @@
       bits.push(s.when);
       if (s.notes) bits.push("“" + s.notes + "”");
       span.textContent = bits.join(" · ");
-      li.appendChild(b); li.appendChild(span);
+      li.appendChild(b);
+      li.appendChild(span);
       list.appendChild(li);
     });
 
@@ -579,7 +631,7 @@
         notes: form.notes.value.trim()
       });
 
-      renderDemoSightings();
+      renderSightings();
 
       toast.textContent = t("log.ok");
       toast.style.borderLeftColor = "#5a9e6f";
@@ -601,7 +653,7 @@
   buildMap();
   renderPods();
   renderFormOptions();
-  renderDemoSightings();
+  renderSightings();
   bindAllAudio(document);
 
 })();

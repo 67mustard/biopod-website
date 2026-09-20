@@ -12,14 +12,15 @@
    BL6131 Applied Biology Sustainability Project
 
    FILE MAP
-     index.html  — page structure + all styling (this file)
+     index.html  — page structure + styling (this file)
      content.js  — ALL text, species data, pod data, translations
-     app.js      — behaviour: map, audio, language switching
-     audio/      — bird call recordings
+     app.js      — behaviour: map, audio, language, mobile menu
+     audio/      — bird call + ambient recordings
      images/     — bird photos (add these)
 
-   To change wording, species or pod locations, edit content.js.
-   You should rarely need to touch this file.
+   ⚠ NEVER open .js or .html files in Microsoft Word. Word replaces
+   straight quotes " with curly quotes " and breaks the code.
+   Use Notepad, or better, VS Code (free).
    ============================================================ */
 
 :root{
@@ -32,7 +33,6 @@
   --radius:14px; --maxw:1080px;
   --sans:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
 }
-/* Tamil and Chinese need their own font stacks or glyphs break */
 html[lang="ta"]{--sans:"Noto Sans Tamil","Latha","Nirmala UI",system-ui,sans-serif}
 html[lang="zh"]{--sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 
@@ -52,7 +52,7 @@ p{margin:0 0 1.1em}
 .skip{position:absolute;left:-9999px;background:var(--forest-700);color:#fff;padding:10px 16px;z-index:999}
 .skip:focus{left:8px;top:8px}
 
-/* ---------- language bar (very top) ---------- */
+/* ---------- language bar ---------- */
 .langbar{background:var(--forest-900);border-bottom:1px solid rgba(143,199,154,.14)}
 .langbar-in{max-width:var(--maxw);margin:0 auto;padding:7px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .langbar>.langbar-in>span{font-size:.73rem;color:rgba(217,234,217,.55);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
@@ -63,15 +63,25 @@ p{margin:0 0 1.1em}
 
 /* ---------- nav ---------- */
 header.nav{position:sticky;top:0;z-index:600;background:rgba(13,31,22,.94);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
-.nav-inner{max-width:var(--maxw);margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:1.02rem;flex:0 0 auto}
 .brand-mark{width:30px;height:30px;flex:0 0 auto}
-.nav-links{display:none;margin-left:auto;gap:4px;flex-wrap:wrap}
-.nav-links a{color:var(--pale);text-decoration:none;font-size:.85rem;font-weight:500;padding:7px 10px;border-radius:8px;white-space:nowrap}
+.nav-links{display:none;margin-left:auto;gap:2px;flex-wrap:wrap}
+.nav-links a{color:var(--pale);text-decoration:none;font-size:.83rem;font-weight:500;padding:7px 9px;border-radius:8px;white-space:nowrap}
 .nav-links a:hover,.nav-links a:focus-visible{background:rgba(255,255,255,.11);color:#fff}
-.nav-cta{margin-left:auto;background:var(--amber);color:var(--forest-900)!important;font-weight:700;padding:9px 15px;border-radius:999px;text-decoration:none;font-size:.85rem;white-space:nowrap}
+.nav-cta{background:var(--amber);color:var(--forest-900)!important;font-weight:700;padding:9px 15px;border-radius:999px;text-decoration:none;font-size:.83rem;white-space:nowrap;display:none}
 .nav-cta:hover{background:#f0b569}
-@media(min-width:980px){.nav-links{display:flex;margin-left:auto}.nav-cta{margin-left:10px}}
+@media(min-width:1040px){.nav-links{display:flex;margin-left:auto}.nav-cta{display:inline-block;margin-left:8px}}
+.menu-btn{display:grid;place-items:center;width:42px;height:42px;border-radius:9px;border:1px solid rgba(143,199,154,.3);background:transparent;color:var(--pale);cursor:pointer;flex:0 0 auto;margin-left:auto}
+.menu-btn svg{width:20px;height:20px}
+.menu-btn:hover{background:rgba(255,255,255,.1)}
+@media(min-width:1040px){.menu-btn{display:none}}
+.mobile-nav{display:none;background:var(--forest-900);border-top:1px solid rgba(143,199,154,.16);max-height:calc(100vh - 110px);overflow-y:auto}
+.mobile-nav.open{display:block}
+@media(min-width:1040px){.mobile-nav,.mobile-nav.open{display:none}}
+.mobile-nav a{display:block;padding:14px 20px;color:var(--pale);text-decoration:none;font-size:.95rem;font-weight:500;border-bottom:1px solid rgba(143,199,154,.1)}
+.mobile-nav a:last-child{border-bottom:none;background:rgba(224,164,88,.14);color:var(--amber);font-weight:700}
+.mobile-nav a:hover{background:rgba(143,199,154,.12);color:#fff}
 
 /* ---------- hero ---------- */
 .hero{position:relative;overflow:hidden;color:var(--pale);padding:56px 0 64px;
@@ -95,21 +105,25 @@ header.nav{position:sticky;top:0;z-index:600;background:rgba(13,31,22,.94);backd
 .hero-stats div strong{display:block;font-size:clamp(1.5rem,4.6vw,2.05rem);color:var(--leaf);font-weight:700;line-height:1.1}
 .hero-stats div span{font-size:.8rem;color:rgba(217,234,217,.78);line-height:1.45;display:block;margin-top:5px}
 
-/* ---------- listen panel ---------- */
+/* ---------- listen panel (shared) ---------- */
 .hook{margin-top:34px;background:rgba(255,255,255,.06);border:1px solid rgba(143,199,154,.24);border-radius:var(--radius);padding:18px;max-width:560px}
 .hook-top{display:flex;align-items:center;gap:14px}
 .hook-btn{width:54px;height:54px;flex:0 0 auto;border-radius:50%;border:none;cursor:pointer;background:var(--leaf);color:var(--forest-900);display:grid;place-items:center;transition:transform .12s ease,background .15s ease}
 .hook-btn:hover{background:#a8d9b2}
 .hook-btn:active{transform:scale(.94)}
 .hook-btn svg{width:22px;height:22px}
-.hook-meta{min-width:0}
+.hook-meta{min-width:0;text-align:left}
 .hook-meta strong{display:block;color:#fff;font-size:1rem;line-height:1.3}
 .hook-meta>span{font-size:.81rem;color:rgba(217,234,217,.75);display:block}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--clay);margin-right:7px;animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
 .hook-note{margin:13px 0 0;font-size:.78rem;color:rgba(217,234,217,.62);line-height:1.5}
-.play-missing{font-size:.72rem;color:var(--amber)!important;display:none;margin-top:3px;line-height:1.4}
-.play-missing.show{display:block}
+/* The container rules below (.hook-meta>span, .ab-meta span, .rec-meta span) all
+   set display:block and are MORE specific than a single class, so they were
+   overriding display:none and forcing this warning to show even when the audio
+   played fine. !important is the simple fix. */
+.play-missing{font-size:.72rem;color:var(--amber)!important;display:none!important;margin-top:3px;line-height:1.4}
+.play-missing.show{display:block!important}
 
 /* ---------- sections ---------- */
 section{padding:64px 0;scroll-margin-top:62px}
@@ -121,6 +135,40 @@ section.deep h2,section.deep h3{color:#fff}
 section.deep .sec-tag{color:var(--leaf)}
 .sec-head p{color:var(--muted);font-size:1.02rem;margin-bottom:0}
 section.deep .sec-head p{color:rgba(217,234,217,.82)}
+
+/* ---------- listen / forest therapy ---------- */
+.ab{display:grid;gap:18px;grid-template-columns:1fr;margin-bottom:42px}
+@media(min-width:760px){.ab{grid-template-columns:repeat(2,1fr)}}
+.ab-card{border-radius:var(--radius);padding:26px;border:1px solid rgba(143,199,154,.22)}
+.ab-card.now{background:rgba(198,93,59,.1);border-color:rgba(198,93,59,.34)}
+.ab-card.future{background:rgba(143,199,154,.1);border-color:rgba(143,199,154,.36)}
+.ab-tag{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;display:block;margin-bottom:10px}
+.ab-card.now .ab-tag{color:var(--clay)}
+.ab-card.future .ab-tag{color:var(--leaf)}
+.ab-card h3{font-size:1.14rem;margin-bottom:.4em}
+.ab-card>p{font-size:.9rem;color:rgba(217,234,217,.84);margin-bottom:18px}
+.ab-play{display:flex;align-items:center;gap:13px;background:rgba(13,31,22,.55);border-radius:10px;padding:13px}
+.ab-card.now .ab-play .play-btn{background:var(--clay);color:#fff}
+.ab-meta{min-width:0;flex:1}
+.ab-meta strong{display:block;color:#fff;font-size:.85rem;line-height:1.3}
+.ab-meta span{display:block;font-size:.74rem;color:rgba(217,234,217,.66);line-height:1.4}
+.hz{display:flex;gap:3px;align-items:flex-end;height:26px;margin-top:14px}
+.hz i{flex:1;border-radius:2px;opacity:.5}
+.ab-card.now .hz i{background:var(--clay)}
+.ab-card.future .hz i{background:var(--leaf)}
+.evidence{display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:820px){.evidence{grid-template-columns:repeat(3,1fr)}}
+.ev{background:rgba(255,255,255,.05);border:1px solid rgba(143,199,154,.22);border-radius:var(--radius);padding:24px;display:flex;flex-direction:column}
+.ev-fig{font-size:clamp(1.5rem,4vw,2rem);font-weight:700;color:var(--leaf);line-height:1.15;margin-bottom:8px}
+.ev h4{color:#fff;margin-bottom:.45em;font-size:1rem}
+.ev p{font-size:.88rem;color:rgba(217,234,217,.84);margin-bottom:1em}
+.ev .cite{margin-top:auto;padding-top:13px;border-top:1px solid rgba(143,199,154,.18);font-size:.74rem;color:rgba(217,234,217,.6)}
+.ev .cite a{color:var(--leaf)}
+.sg-box{margin-top:36px;background:rgba(224,164,88,.09);border:1px solid rgba(224,164,88,.3);border-radius:var(--radius);padding:28px}
+.sg-box h3{color:var(--amber);font-size:1.1rem;margin-bottom:.5em}
+.sg-box p{font-size:.92rem;color:rgba(217,234,217,.86)}
+.sg-box p:last-child{margin-bottom:0}
+.sg-box a{color:var(--amber)}
 
 /* ---------- problem ---------- */
 .problems{display:grid;gap:20px;grid-template-columns:1fr}
@@ -170,6 +218,9 @@ section.alt .pcard{background:var(--cream)}
 .dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 .map-hint{font-size:.83rem;color:var(--muted);margin-top:14px;display:flex;align-items:flex-start;gap:8px}
 .map-hint svg{width:16px;height:16px;flex:0 0 auto;color:var(--forest-500);margin-top:4px}
+.leaflet-control-layers{border-radius:10px!important;box-shadow:var(--shadow)!important;border:1px solid var(--line)!important}
+.leaflet-control-layers-list{font-family:var(--sans);font-size:.85rem;padding:4px 6px}
+.leaflet-control-layers label{margin:3px 0}
 .pod-strip{display:grid;gap:14px;grid-template-columns:1fr;margin-top:22px}
 @media(min-width:640px){.pod-strip{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:960px){.pod-strip{grid-template-columns:repeat(3,1fr)}}
@@ -192,7 +243,9 @@ section.alt .pcard{background:var(--cream)}
 .sp{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;text-align:left;font-family:inherit;padding:0;cursor:pointer;transition:transform .13s ease,box-shadow .13s ease}
 .sp:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(13,31,22,.15)}
 .sp[hidden]{display:none}
-.sp-photo{aspect-ratio:16/10;background:linear-gradient(150deg,var(--forest-600),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.75);position:relative}
+/* 4/3 rather than 16/10 — most bird photos are portrait or square, and a wide
+   crop cuts the bird's head or tail off. */
+.sp-photo{aspect-ratio:4/3;background:linear-gradient(150deg,var(--forest-600),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.75);position:relative}
 .sp-photo img{width:100%;height:100%;object-fit:cover}
 .sp-photo .ph{text-align:center;padding:18px;font-size:.77rem;line-height:1.5}
 .sp-photo .ph svg{width:34px;height:34px;margin:0 auto 8px;opacity:.85}
@@ -205,12 +258,12 @@ section.alt .pcard{background:var(--cream)}
 .sp-more{margin-top:auto;font-size:.83rem;font-weight:600;color:var(--forest-600);display:flex;align-items:center;gap:6px}
 .sp-more svg{width:14px;height:14px}
 
-/* ---------- species detail overlay (eBird style) ---------- */
+/* ---------- species detail ---------- */
 .detail-back{position:fixed;inset:0;background:rgba(13,31,22,.66);z-index:800;display:none;overflow-y:auto}
 .detail-back.open{display:block}
 .detail{background:var(--cream);max-width:900px;margin:0 auto;min-height:100%}
 @media(min-width:940px){.detail{margin:34px auto;min-height:0;border-radius:16px;overflow:hidden}}
-.detail-hero{position:relative;aspect-ratio:16/7;background:linear-gradient(150deg,var(--forest-700),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.8)}
+.detail-hero{position:relative;aspect-ratio:3/2;background:linear-gradient(150deg,var(--forest-700),var(--moss));display:grid;place-items:center;color:rgba(255,255,255,.8)}
 .detail-hero img{width:100%;height:100%;object-fit:cover}
 .detail-close{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(13,31,22,.72);color:#fff;cursor:pointer;display:grid;place-items:center;z-index:3}
 .detail-close:hover{background:rgba(13,31,22,.92)}
@@ -308,6 +361,25 @@ form.log{background:#fff;border:1px solid var(--line);border-radius:var(--radius
 .sight-list b{color:var(--leaf);display:block;font-weight:600}
 .sight-list span{color:rgba(217,234,217,.68);font-size:.77rem}
 
+/* ---------- conclusion ---------- */
+#conclusion{background:linear-gradient(168deg,var(--forest-900),var(--forest-800) 60%,var(--forest-700));color:var(--pale);position:relative;overflow:hidden}
+#conclusion::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;background-image:radial-gradient(rgba(143,199,154,.14) 1px,transparent 1px);background-size:26px 26px}
+#conclusion .wrap{position:relative;z-index:2}
+#conclusion h2,#conclusion h3{color:#fff}
+#conclusion .sec-tag{color:var(--leaf)}
+#conclusion .sec-head p{color:rgba(217,234,217,.85)}
+.recap{display:grid;gap:18px;grid-template-columns:1fr;margin-bottom:44px}
+@media(min-width:820px){.recap{grid-template-columns:repeat(3,1fr)}}
+.recap div{border-left:2px solid var(--leaf);padding:4px 0 4px 18px}
+.recap strong{display:block;color:var(--leaf);font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;margin-bottom:7px}
+.recap p{font-size:.92rem;color:rgba(217,234,217,.86);margin:0}
+.closer{background:rgba(255,255,255,.055);border:1px solid rgba(143,199,154,.26);border-radius:var(--radius);padding:30px;text-align:center;max-width:620px;margin:0 auto}
+.closer h3{font-size:clamp(1.2rem,3vw,1.5rem);margin-bottom:.5em}
+.closer>p{font-size:.95rem;color:rgba(217,234,217,.85);margin-bottom:24px}
+.closer .hook{margin:0 auto;max-width:100%;background:rgba(13,31,22,.4)}
+.closer .hook-top{justify-content:center}
+.closer-actions{display:flex;flex-wrap:wrap;gap:11px;justify-content:center;margin-top:26px}
+
 /* ---------- data ---------- */
 .data-cols{display:grid;gap:20px;grid-template-columns:1fr}
 @media(min-width:820px){.data-cols{grid-template-columns:repeat(2,1fr)}}
@@ -337,18 +409,18 @@ footer a{color:rgba(217,234,217,.78);text-decoration:none}
 footer a:hover{color:var(--leaf);text-decoration:underline}
 .foot-bot{border-top:1px solid rgba(143,199,154,.16);padding-top:22px;font-size:.78rem;color:rgba(217,234,217,.5)}
 
-/* ---------- team notes: delete these blocks before final submission ---------- */
-.todo{background:repeating-linear-gradient(45deg,rgba(224,164,88,.09),rgba(224,164,88,.09) 10px,rgba(224,164,88,.15) 10px,rgba(224,164,88,.15) 20px);border:1px dashed var(--amber-dark);border-radius:10px;padding:14px 17px;font-size:.82rem;color:#4a3b2a;margin:20px 0;line-height:1.55}
-.todo b{color:var(--amber-dark)}
-section.deep .todo{color:rgba(217,234,217,.9)}
-@media print{.todo,header.nav,.langbar{display:none}}
+/* ---------- honesty label (public-facing, keep this) ---------- */
+.note-label{margin-top:24px;background:rgba(224,164,88,.1);border:1px solid rgba(224,164,88,.32);border-radius:10px;padding:15px 18px;display:flex;gap:13px;align-items:flex-start}
+.note-label svg{width:19px;height:19px;flex:0 0 auto;color:var(--amber);margin-top:2px}
+.note-label p{margin:0;font-size:.85rem;line-height:1.6;color:rgba(217,234,217,.88)}
+.note-label strong{color:var(--amber)}
+@media print{header.nav,.langbar,.mobile-nav{display:none}}
 </style>
 </head>
 <body>
 
 <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 
-<!-- ===================== LANGUAGE BAR ===================== -->
 <div class="langbar">
   <div class="langbar-in">
     <span data-i18n="lang.label">Language</span>
@@ -374,6 +446,7 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       <span>BioPod</span>
     </a>
     <nav class="nav-links" aria-label="Main">
+      <a href="#listen" data-i18n="nav.listen">Listen</a>
       <a href="#problem" data-i18n="nav.problem">The Problem</a>
       <a href="#solution" data-i18n="nav.solution">How It Works</a>
       <a href="#map-section" data-i18n="nav.map">Pod Map</a>
@@ -382,7 +455,20 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       <a href="#data" data-i18n="nav.data">Our Data</a>
     </nav>
     <a class="nav-cta" href="#log" data-i18n="nav.cta">Log a sighting</a>
+    <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="Menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
   </div>
+  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile">
+    <a href="#listen" data-i18n="nav.listen">Listen</a>
+    <a href="#problem" data-i18n="nav.problem">The Problem</a>
+    <a href="#solution" data-i18n="nav.solution">How It Works</a>
+    <a href="#map-section" data-i18n="nav.map">Pod Map</a>
+    <a href="#species" data-i18n="nav.species">Birds &amp; Calls</a>
+    <a href="#bioscore" data-i18n="nav.bioscore">BioScore</a>
+    <a href="#data" data-i18n="nav.data">Our Data</a>
+    <a href="#log" data-i18n="nav.cta">Log a sighting</a>
+  </nav>
 </header>
 
 <main id="main">
@@ -402,16 +488,16 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       walking the Park Connector Network to reopen the routes our forest birds have stopped using.
     </p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="#log">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        <span data-i18n="hero.cta1">Log a sighting</span>
+      <a class="btn btn-primary" href="#listen">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0"/><path d="M3 12v4a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2zM21 12v4a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="hero.cta1">Listen first</span>
       </a>
       <a class="btn btn-ghost" href="#map-section" data-i18n="hero.cta2">Explore the pod map</a>
     </div>
 
     <div class="hook">
       <div class="hook-top">
-        <button class="hook-btn" type="button" data-audio="audio/ambient-forest.mp3" aria-label="Play corridor audio">
+        <button class="hook-btn" type="button" data-audio="AMBIENT" aria-label="Play corridor audio">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
         </button>
         <div class="hook-meta">
@@ -421,8 +507,8 @@ section.deep .todo{color:rgba(217,234,217,.9)}
         </div>
       </div>
       <p class="hook-note" data-i18n="hero.live.note">
-        Pilot simulation. Once the physical BioPods are deployed, this panel becomes a live stream from
-        the pod's own microphone — so anyone, anywhere, can hear whether the corridor is waking up.
+        Put your headphones on. What you hear is a small part of what these forest corridors sound like
+        today, and what could be lost if they become quieter.
       </p>
     </div>
 
@@ -435,35 +521,162 @@ section.deep .todo{color:rgba(217,234,217,.9)}
   </div>
 </section>
 
+<!-- ===================== LISTEN / FOREST THERAPY ===================== -->
+<section id="listen" class="deep">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="listen.tag">Forest Therapy</span>
+      <h2 data-i18n="listen.title">A healthy forest benefits people too</h2>
+      <p data-i18n-html="listen.lede">
+        We usually talk about conservation in terms of protecting wildlife and ecosystems. But there is
+        another reason to care about the forest: natural soundscapes can also benefit our health.<br><br>
+        When a forest corridor loses its birdsong, not only do we lose more than part of the ecosystem,
+        but we also lose some of the natural soundscape that people experience when they walk through it.
+      </p>
+    </div>
+
+    <div class="ab">
+      <div class="ab-card now">
+        <span class="ab-tag" data-i18n="listen.now.tag">The corridor today</span>
+        <h3 data-i18n="listen.now.title">Mostly traffic noise</h3>
+        <p data-i18n="listen.now.p">
+          Road noise dominates the 50–500 Hz frequency range. This can mask the frequencies forest birds
+          use to communicate. It also overlaps with the frequency range to which our own stress response
+          is particularly sensitive.
+        </p>
+        <div class="ab-play">
+          <button class="play-btn" type="button" data-audio="TRAFFIC" aria-label="Play traffic soundscape">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <div class="ab-meta">
+            <strong data-i18n="listen.now.track">Park Connector, midday</strong>
+            <span data-i18n="listen.now.sub">Anthropogenic soundscape</span>
+            <span class="play-missing" data-i18n="audio.missing">Audio file not yet added</span>
+          </div>
+        </div>
+        <div class="hz" aria-hidden="true">
+          <i style="height:78%"></i><i style="height:92%"></i><i style="height:85%"></i><i style="height:70%"></i>
+          <i style="height:88%"></i><i style="height:64%"></i><i style="height:30%"></i><i style="height:18%"></i>
+          <i style="height:12%"></i><i style="height:9%"></i><i style="height:7%"></i><i style="height:5%"></i>
+        </div>
+      </div>
+
+      <div class="ab-card future">
+        <span class="ab-tag" data-i18n="listen.future.tag">The corridor restored</span>
+        <h3 data-i18n="listen.future.title">What a working corridor sounds like</h3>
+        <p data-i18n="listen.future.p">
+          Layered birdsong across a wide frequency range. This is what a BioPod broadcasts at dawn and
+          dusk, and what we hope real birds eventually broadcast for themselves.
+        </p>
+        <div class="ab-play">
+          <button class="play-btn" type="button" data-audio="AMBIENT" aria-label="Play forest soundscape">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <div class="ab-meta">
+            <strong data-i18n="listen.future.track">Forest interior, dawn</strong>
+            <span data-i18n="listen.future.sub">Natural soundscape</span>
+            <span class="play-missing" data-i18n="audio.missing">Audio file not yet added</span>
+          </div>
+        </div>
+        <div class="hz" aria-hidden="true">
+          <i style="height:22%"></i><i style="height:34%"></i><i style="height:48%"></i><i style="height:66%"></i>
+          <i style="height:54%"></i><i style="height:79%"></i><i style="height:62%"></i><i style="height:88%"></i>
+          <i style="height:71%"></i><i style="height:93%"></i><i style="height:58%"></i><i style="height:76%"></i>
+        </div>
+      </div>
+    </div>
+
+    <h3 data-i18n="listen.ev.title">Research shows:</h3>
+    <div class="evidence">
+      <article class="ev">
+        <div class="ev-fig" data-i18n="listen.ev1.fig">251 sites</div>
+        <h4 data-i18n="listen.ev1.title">Birdsong lowers stress</h4>
+        <p data-i18n="listen.ev1.p">
+          A synthesis across 251 sites in 66 US national parks found natural sounds improve health
+          outcomes, increase positive affect, and reduce stress and annoyance. Bird sounds specifically
+          were linked to reduced stress; running water helped regulate emotion.
+        </p>
+        <p class="cite">Buxton &amp; Pearson et al. (2021), <a href="https://www.pnas.org/doi/10.1073/pnas.2013097118" target="_blank" rel="noopener">PNAS</a></p>
+      </article>
+      <article class="ev">
+        <div class="ev-fig" data-i18n="listen.ev2.fig">Faster recovery</div>
+        <h4 data-i18n="listen.ev2.title">Nature sounds can help, even when recorded</h4>
+        <p data-i18n-html="listen.ev2.p">
+          In one study, 40 participants were first stressed using a mental arithmetic task. They were
+          then exposed either to nature sounds or road traffic noise.<br><br>
+          Their skin conductance, which measures sympathetic nervous system arousal, returned to normal
+          faster when they listened to nature sounds.<br><br>
+          Importantly, the participants were listening to recordings rather than being in an actual forest.
+        </p>
+        <p class="cite">Alvarsson, Wiens &amp; Nilsson (2010), <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2872309/" target="_blank" rel="noopener">Int. J. Environ. Res. Public Health</a></p>
+      </article>
+      <article class="ev">
+        <div class="ev-fig" data-i18n="listen.ev3.fig">Forest medicine</div>
+        <h4 data-i18n="listen.ev3.title">Research on forest bathing</h4>
+        <p data-i18n-html="listen.ev3.p">
+          Research on <em>shinrin-yoku</em>, or forest bathing, has reported effects including lower
+          blood pressure, lower cortisol, increased parasympathetic activity and improved mood.<br><br>
+          This research has developed into what is now known as forest medicine.
+        </p>
+        <p class="cite">Li, Q. et al. — <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9665958/" target="_blank" rel="noopener">review of forest medicine literature</a></p>
+      </article>
+    </div>
+
+    <div class="sg-box">
+      <h3 data-i18n="listen.sg.title">Singapore is already looking at nature and health</h3>
+      <p data-i18n-html="listen.sg.p1">
+        NParks is working towards <strong>30 therapeutic gardens by 2030</strong>. These gardens are
+        designed with scientific input to engage different senses, including hearing.<br><br>
+        Four evidence-based studies commissioned by NParks have also found links between urban nature and
+        health and wellbeing in Singapore. One study found that people who visited a park during the day
+        were less stressed that same evening than those who did not.
+      </p>
+      <p data-i18n-html="listen.sg.p2">
+        NUS's Mind Science Centre also runs a therapeutic rainforest mindful walking programme in
+        Singapore.<br><br>
+        Hence the health benefits of spending time in nature are already recognised here. What is less
+        obvious is what happens when a forest corridor becomes much quieter and loses much of its natural
+        soundscape.
+      </p>
+      <p data-i18n-html="listen.sg.p3">
+        That is another reason we designed BioPod.<br><br>
+        Restoring the soundscape could help reconnect babbler populations while also making the Park
+        Connector Network a more enjoyable and restorative place for people to walk.
+      </p>
+    </div>
+
+  </div>
+</section>
+
 <!-- ===================== PROBLEM ===================== -->
 <section id="problem" class="alt">
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-tag" data-i18n="problem.tag">The Problem</span>
-      <h2 data-i18n="problem.title">Three barriers, one invisible crisis</h2>
-      <p data-i18n="problem.lede">Singapore has lost over 90% of its original primary forest. What remains is not one forest but many small ones, and the birds inside them have stopped moving between the fragments.</p>
+      <h2 data-i18n="problem.title">Singapore's forest birds are becoming isolated</h2>
+      <p data-i18n="problem.lede">Singapore has lost more than 90% of its original primary forest. What remains is made up of smaller forest areas, and some of the birds living in them are no longer moving between these fragments.</p>
     </div>
     <div class="problems">
       <article class="pcard">
         <div class="pnum">01</div>
-        <h3 data-i18n="problem.1.title">Habitat cut into pockets</h3>
-        <p data-i18n-html="problem.1.p1">The Central Catchment Nature Reserve is Singapore's largest reserve at 2,880 ha, but it is no longer continuous forest. Reservoirs, golf courses, expressways, firing ranges and roads have divided it into <b>24 separate sub-patches</b>.</p>
-        <p data-i18n="problem.1.p2">The Bukit Timah Expressway severed Bukit Timah Nature Reserve from the Central Catchment in the 1980s. The S$17 million Eco-Link@BKE reconnected them in 2013 — but it was designed for ground mammals like pangolins, civets and mousedeer. No comprehensive data confirms that understorey forest birds use it.</p>
+        <h3 data-i18n="problem.1.title">Habitat has been split into smaller areas</h3>
+        <p data-i18n-html="problem.1.p1">The Central Catchment Nature Reserve is Singapore's largest nature reserve at 2,880 ha. However, it is no longer one continuous forest.<br><br>Reservoirs, golf courses, expressways, firing ranges and roads have divided it into <b>24 separate sub-patches</b>.</p>
+        <p data-i18n-html="problem.1.p2">The Bukit Timah Expressway separated Bukit Timah Nature Reserve from the Central Catchment in the 1980s.<br><br>The S$17 million Eco-Link@BKE was built in 2013 to reconnect the two reserves. However, it was mainly designed for ground-dwelling mammals such as pangolins, civets and mousedeer. There is currently no comprehensive data confirming that understorey forest birds use it.</p>
         <p class="src">Chope for Nature (2016); Federation of Ontario Naturalists</p>
       </article>
       <article class="pcard">
         <div class="pnum">02</div>
-        <h3 data-i18n="problem.2.title">Isolation written into the DNA</h3>
-        <p data-i18n-html="problem.2.p1">A genome-wide study of <b>218 individual birds across six songbird species</b> found that the Short-tailed Babbler and Chestnut-winged Babbler have split into two genetically distinct populations <em>inside the Central Catchment itself</em>, separated by less than 1.6 km.</p>
-        <div class="stat-inline" data-i18n-html="problem.2.stat">The southern subpopulation is confined to just <b>483 ha</b>. It is small, inbreeding, and at heightened risk of local extinction.</div>
-        <p data-i18n-html="problem.2.p2">As the authors put it: <em>"Once extirpated, a species may never recolonize in the absence of source populations, even when habitat becomes suitable again."</em></p>
+        <h3 data-i18n="problem.2.title">The separation can be seen in their genes</h3>
+        <p data-i18n-html="problem.2.p1">A genome-wide study of <b>218 individual birds from six songbird species</b> found that the Short-tailed Babbler and Chestnut-winged Babbler had formed two genetically distinct populations within the Central Catchment itself.<br><br>The two populations are separated by less than 1.6 km.</p>
+        <div class="stat-inline" data-i18n-html="problem.2.stat">The southern population is restricted to just <b>483 ha</b>. It has signs of inbreeding and faces a higher risk of local extinction.</div>
+        <p data-i18n="problem.2.p2">The researchers also noted that once a species disappears from an area, it may not be able to return if there are no nearby source populations, even after suitable habitat is restored.</p>
         <p class="src">Cros et al. (2020), Evolutionary Applications 13(5):1026–1036</p>
       </article>
       <article class="pcard">
         <div class="pnum">03</div>
-        <h3 data-i18n="problem.3.title">A wall made of noise</h3>
-        <p data-i18n-html="problem.3.p1">Forest birds listen before they move. Contact calls, flock movement and the ambient soundscape tell them whether a site is safe and occupied. Singapore's dominant road noise sits at <b>50–500 Hz</b>, masking exactly the frequencies native species use to communicate.</p>
-        <p data-i18n-html="problem.3.p2">The Park Connector stretches between forest fragments are acoustically dead — traffic and construction, not birdsong. To a babbler deciding whether to cross, silence reads as <em>empty</em>, and empty reads as <em>dangerous</em>.</p>
+        <h3 data-i18n="problem.3.title">Noise can make the gap harder to cross</h3>
+        <p data-i18n-html="problem.3.p1">Forest birds use sound when deciding whether to move through an area. Contact calls, flock movements and the surrounding soundscape can give them information about whether a site is occupied and safe.<br><br>In Singapore, road noise is concentrated around <b>50–500 Hz</b>, which overlaps with the frequencies native forest birds use to communicate.</p>
+        <p data-i18n-html="problem.3.p2">Some Park Connector sections between forest fragments are dominated by traffic and construction noise rather than birdsong.<br><br>For a babbler deciding whether to cross, an area that sounds empty may be harder to recognise as a safe habitat.</p>
         <p class="src">Acoustic Restoration review, PMC9321842 (2022)</p>
       </article>
     </div>
@@ -476,7 +689,7 @@ section.deep .todo{color:rgba(217,234,217,.9)}
     <div class="sec-head">
       <span class="sec-tag" data-i18n="sol.tag">The Solution</span>
       <h2 data-i18n="sol.title">The BioPod Corridor Network</h2>
-      <p data-i18n="sol.lede">Solar-powered ecological pods placed at roughly 100–150 m intervals along the existing Park Connector Network, so that each pod is audible and visible from the next. Not destinations — stepping stones.</p>
+      <p data-i18n-html="sol.lede">BioPod stands for <strong>Portable Ornithological Device</strong>. They are solar-powered ecological pods placed around 100–150 m apart along existing Park Connector routes.<br><br>The idea is for each pod to be close enough to the next that birds can hear and see the next section of the corridor.<br><br>They are not meant to be destinations. They are stepping stones that help connect the forest fragments.</p>
     </div>
     <div class="comps">
       <article class="comp">
@@ -506,7 +719,7 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       <article class="comp">
         <svg class="comp-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><rect x="28" y="7" width="13" height="13" rx="2"/><rect x="7" y="28" width="13" height="13" rx="2"/><path d="M28 28h5v5h-5zM36 28h5M28 36h5v5M36 36h5v5"/></svg>
         <h3 data-i18n="sol.3.title">3 · Citizen science QR loop</h3>
-        <p data-i18n="sol.3.p">A weatherproof QR panel on every pod. No app, no registration, under 30 seconds — joggers, cyclists and dog walkers become the monitoring network.</p>
+        <p data-i18n-html="sol.3.p">Each pod would have a weatherproof QR panel.<br><br>There is no app or account needed, and logging a sighting should take less than 30 seconds. Joggers, cyclists and dog walkers can contribute observations as they pass.</p>
         <ul>
           <li data-i18n-html="sol.3.li1"><b>Log:</b> species, count and behaviour, plotted live on a public map</li>
           <li data-i18n-html="sol.3.li2"><b>Listen:</b> a narrated soundwalk in English, Mandarin, Malay and Tamil</li>
@@ -518,19 +731,19 @@ section.deep .todo{color:rgba(217,234,217,.9)}
     <div class="ethics">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
       <div>
-        <h4 data-i18n="ethics.title">Contact calls only — never territorial song</h4>
-        <p data-i18n-html="ethics.p">Playing territorial or mating song causes stress, aggressive searching and wasted energy in wild birds. BioPods broadcast only contact and flock calls, which signal <em>"others of my species are safe here"</em> and carry no such risk. This follows the American Birding Association's ethical playback guidelines and was independently recommended by both expert groups we consulted.</p>
+        <h4 data-i18n="ethics.title">Why we only use contact calls</h4>
+        <p data-i18n-html="ethics.p">We would not play territorial or mating calls.<br><br>These calls can cause stress, aggressive searching and wasted energy in wild birds.<br><br>Instead, BioPods would use contact and flock calls. These calls indicate that other birds of the same species are nearby without creating the same risks associated with territorial playback.<br><br>This approach follows the American Birding Association's ethical playback guidelines. It was also recommended independently by <strong>Jacky Soh</strong>, an experienced raptor watcher and bird expert with NParks, and by the panel of NParks ecologists and urban redesign specialists we consulted.</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===================== MAP (above species) ===================== -->
+<!-- ===================== MAP ===================== -->
 <section id="map-section">
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-tag" data-i18n="map.tag">Pod Map</span>
-      <h2 data-i18n="map.title">Find a pod, meet its birds</h2>
+      <h2 data-i18n="map.title">Find a pod and see which birds have been recorded there</h2>
       <p data-i18n="map.lede">Hover over any pod for a quick overview. Click it to see every species recorded there, with their calls. Pods sit along four priority fragmentation gaps, shortlisted by overlaying the Cros et al. (2020) gene-flow barrier map, NParks' Park Connector layer and eBird Singapore density data.</p>
     </div>
 
@@ -551,11 +764,6 @@ section.deep .todo{color:rgba(217,234,217,.9)}
     <h3 style="margin-top:44px" data-i18n="map.podsTitle">All pilot pods</h3>
     <div class="pod-strip" id="podStrip"></div>
 
-    <div class="todo">
-      <b>Team note:</b> pod coordinates and the species listed at each pod are placeholders drawn from the
-      proposal's gap descriptions. Replace them in <code>content.js</code> (the <code>PODS</code> array)
-      once Jun Yi's strategic location plot and the "bird species for map" list are finalised.
-    </div>
   </div>
 </section>
 
@@ -577,11 +785,6 @@ section.deep .todo{color:rgba(217,234,217,.9)}
 
     <div class="species-grid" id="speciesGrid"></div>
 
-    <div class="todo">
-      <b>Photos still needed.</b> Each card shows a placeholder until you add an image. Put files in an
-      <code>images/</code> folder and set the <code>photo</code> field for each species in
-      <code>content.js</code>. Check the licence and credit the photographer — reliable sourcing is graded.
-    </div>
   </div>
 </section>
 
@@ -590,21 +793,21 @@ section.deep .todo{color:rgba(217,234,217,.9)}
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-tag" data-i18n="pl.tag">The Planting</span>
-      <h2 data-i18n="pl.title">Sound is the invitation. Habitat is the reason to stay.</h2>
+      <h2 data-i18n="pl.title">The calls attract birds while its the habitat that gives them a reason to stay.</h2>
       <p data-i18n="pl.lede">Both expert groups we consulted made the same point: habitat quality is the foundation, sound is the incentive. A bird may investigate because of a call, but it will only keep using the corridor if food, shelter and protection are reliably there.</p>
     </div>
     <div class="layers">
       <div class="layer-row">
         <div class="layer-bar" style="width:26%;background:var(--forest-600)"></div>
-        <div class="layer-txt"><strong data-i18n="pl.t3">Climbing / small canopy — 2 to 5 m</strong><span data-i18n="pl.t3s">Ficus pumila trained over the pod frame or a trellis</span></div>
+        <div class="layer-txt"><strong data-i18n="pl.t3">Climbing / small canopy — 2 to 5 m</strong><span data-i18n="pl.t3s">Ficus villosa trained over the pod frame or a trellis</span></div>
       </div>
       <div class="layer-row">
         <div class="layer-bar" style="width:52%;background:var(--forest-500)"></div>
-        <div class="layer-txt"><strong data-i18n="pl.t2">Shrub layer — 0.5 to 2 m</strong><span data-i18n="pl.t2s">Ixora, Melastoma, Heliconia — the critical babbler layer</span></div>
+        <div class="layer-txt"><strong data-i18n="pl.t2">Shrub layer — 0.5 to 2 m</strong><span data-i18n="pl.t2s">Ixora and Melastoma — the critical babbler layer</span></div>
       </div>
       <div class="layer-row">
         <div class="layer-bar" style="width:78%;background:var(--moss)"></div>
-        <div class="layer-txt"><strong data-i18n="pl.t1">Groundcover — 0 to 0.3 m</strong><span data-i18n="pl.t1s">Philydrum and native sedges holding moisture and leaf litter</span></div>
+        <div class="layer-txt"><strong data-i18n="pl.t1">Ground layer — 0 to 1 m</strong><span data-i18n="pl.t1s">Palm Grass, Giant Sword Fern and native sedges holding moisture and leaf litter</span></div>
       </div>
     </div>
     <div class="plants" id="plantGrid"></div>
@@ -642,9 +845,9 @@ section.deep .todo{color:rgba(217,234,217,.9)}
         </div>
       </div>
     </div>
-    <div class="todo" style="background:rgba(224,164,88,.1);border-color:var(--amber)">
-      <b style="color:var(--amber)">Illustrative demo data.</b> These figures show how the BioScore would
-      behave once pods are deployed. They are not real observations. Keep this label visible.
+    <div class="note-label">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/></svg>
+      <p data-i18n-html="bs.demo"><strong>Illustrative figures.</strong> The BioScore shown here demonstrates how the index would behave once pods are deployed. These are not real observations.</p>
     </div>
     <div style="margin-top:34px">
       <h3 data-i18n="bs.metrics.title">What actually gets measured</h3>
@@ -672,18 +875,18 @@ section.deep .todo{color:rgba(217,234,217,.9)}
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-tag" data-i18n="log.tag">Citizen Science</span>
-      <h2 data-i18n="log.title">You just walked past a data point</h2>
-      <p data-i18n="log.lede">Twenty seconds. No app, no account. Every log helps researchers see whether forest birds are starting to use these corridors again.</p>
+      <h2 data-i18n="log.title">Your sighting can become useful data</h2>
+      <p data-i18n-html="log.lede">It takes around 20 seconds. There is no app and no account.<br><br>Every sighting helps researchers understand whether forest birds are starting to use these corridors again.</p>
     </div>
     <div class="form-grid">
       <form class="log" id="sightingForm" novalidate>
         <div class="field">
-          <label for="pod" data-i18n-html="log.f.pod">Which BioPod? <span class="hint">printed on the panel you scanned</span></label>
-          <select id="pod" name="pod" required></select>
+          <label for="logPod" data-i18n-html="log.f.pod">Which BioPod? <span class="hint">printed on the panel you scanned</span></label>
+          <select id="logPod" name="pod" required></select>
         </div>
         <div class="field">
-          <label for="species" data-i18n="log.f.species">What did you see or hear?</label>
-          <select id="species" name="species" required></select>
+          <label for="logSpecies" data-i18n="log.f.species">What did you see or hear?</label>
+          <select id="logSpecies" name="species" required></select>
         </div>
         <div class="row2">
           <div class="field">
@@ -717,9 +920,60 @@ section.deep .todo{color:rgba(217,234,217,.9)}
         <ul class="sight-list" id="sightList"></ul>
       </aside>
     </div>
-    <div class="todo">
-      <b>Not yet connected to a backend.</b> Submissions display on this page only. Before the pilot, point
-      this form at a Google Form endpoint — instructions are in GUIDE.md.
+  </div>
+</section>
+
+<!-- ===================== CONCLUSION ===================== -->
+<section id="conclusion">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-tag" data-i18n="end.tag">Where This Ends</span>
+      <h2 data-i18n="end.title">Two populations, 1.6 km apart, and one sound between them</h2>
+      <p data-i18n-html="end.lede">
+        We started this page by asking you to listen.<br><br>
+        Now you know why that sound matters, what has changed in these forest corridors, and what the
+        BioPod proposal is trying to do.
+      </p>
+    </div>
+
+    <div class="recap">
+      <div>
+        <strong data-i18n="end.r1.t">For the birds</strong>
+        <p data-i18n="end.r1.p">Two babbler populations inside one reserve have stopped interbreeding. A chain of audible, planted stepping stones gives them a reason and a route to cross.</p>
+      </div>
+      <div>
+        <strong data-i18n="end.r2.t">For the public</strong>
+        <p data-i18n="end.r2.p">A corridor that sounds alive is measurably better for the people walking through it. Restoring birdsong is a health intervention as well as an ecological one.</p>
+      </div>
+      <div>
+        <strong data-i18n="end.r3.t">For the science</strong>
+        <p data-i18n="end.r3.p">Every scan and every logged sighting builds the fine-resolution dataset that researchers need to tell whether corridor interventions actually work.</p>
+      </div>
+    </div>
+
+    <div class="closer">
+      <h3 data-i18n="end.closer.title">Listen again</h3>
+      <p data-i18n-html="end.closer.p">
+        The same recording you heard at the beginning of the page.<br><br>
+        Now you know more about what is being lost, why it matters, and what we are proposing to do
+        about it.
+      </p>
+      <div class="hook">
+        <div class="hook-top">
+          <button class="hook-btn" type="button" data-audio="AMBIENT" aria-label="Play corridor audio again">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <div class="hook-meta">
+            <strong data-i18n="end.closer.track">The corridor, restored</strong>
+            <span data-i18n="end.closer.sub">What we are working towards</span>
+            <span class="play-missing" data-i18n="audio.missing">Audio file not yet added</span>
+          </div>
+        </div>
+      </div>
+      <div class="closer-actions">
+        <a class="btn btn-primary" href="#log" data-i18n="end.closer.cta1">Log a sighting</a>
+        <a class="btn btn-ghost" href="#map-section" data-i18n="end.closer.cta2">Find your nearest pod</a>
+      </div>
     </div>
   </div>
 </section>
@@ -729,8 +983,8 @@ section.deep .todo{color:rgba(217,234,217,.9)}
   <div class="wrap">
     <div class="sec-head">
       <span class="sec-tag" data-i18n="data.tag">Our Data</span>
-      <h2 data-i18n="data.title">What happens to what you log</h2>
-      <p data-i18n="data.lede">Every sighting becomes part of a georeferenced, time-stamped record of bird activity across the corridor — exactly the fine-resolution data the Cros et al. (2020) authors identified as needed to evaluate whether corridor interventions are working.</p>
+      <h2 data-i18n="data.title">What happens to your sighting?</h2>
+      <p data-i18n-html="data.lede">Every sighting becomes a georeferenced, time-stamped record of bird activity along the corridor.<br><br>These detailed records are intended to help evaluate whether corridor interventions are working, which is also the type of data identified as useful by the authors of Cros et al. (2020).</p>
     </div>
     <div class="data-cols">
       <div class="dbox">
@@ -739,12 +993,13 @@ section.deep .todo{color:rgba(217,234,217,.9)}
         <p data-i18n="data.1.p2">The platform already has an active volunteer base, and Garden Bird Count events have drawn 400+ participants since 2015. BioPod plugs into that culture rather than competing with it.</p>
       </div>
       <div class="dbox">
-        <h4 data-i18n="data.2.t">What researchers can do with it</h4>
+        <h4 data-i18n="data.2.t">What researchers and planners can do with it</h4>
         <ul>
           <li data-i18n="data.2.l1">Detect whether target forest species are beginning to appear at pod locations at all</li>
           <li data-i18n="data.2.l2">Track whether species diversity per corridor stretch improves over months and years</li>
           <li data-i18n="data.2.l3">Compare pod-equipped stretches against untreated control stretches</li>
-          <li data-i18n="data.2.l4">Feed movement data into the gene-flow question Cros et al. left open</li>
+          <li data-i18n="data.2.l4">Identify which PCN segments function ecologically and which do not — evidence URA and NParks can use when siting future green links</li>
+          <li data-i18n="data.2.l5">Feed movement data into the gene-flow question Cros et al. left open</li>
         </ul>
       </div>
     </div>
@@ -752,7 +1007,7 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       <h4 data-i18n="disc.title">Please read this before you rely on anything here</h4>
       <p data-i18n-html="disc.p1"><strong>This is a student project.</strong> The BioPod Corridor Network was designed by six students for the BL6131 Applied Biology sustainability project. It is a proposal and a prototype, not a deployed NParks programme.</p>
       <p data-i18n-html="disc.p2"><strong>We are not affiliated with NParks.</strong> We consulted an experienced NParks raptor watcher and a panel of NParks ecologists and urban redesign specialists, and their advice shaped this design — but neither has endorsed the project, and no data-sharing agreement is in place. The SGBioAtlas integration described above is a proposed pathway, not an existing one.</p>
-      <p data-i18n-html="disc.p3"><strong>Sighting data and BioScore figures shown here are illustrative.</strong> They demonstrate how the system would work once deployed, and are not real observations. The "listen to the corridor" panel is a pilot simulation, not a live stream.</p>
+      <p data-i18n-html="disc.p3"><strong>Sighting data and BioScore figures shown here are illustrative.</strong> They demonstrate how the system would work once deployed, and are not real observations. The "listen to the corridor" panel plays a reference recording, not a live stream.</p>
       <p data-i18n-html="disc.p4"><strong>Bird welfare.</strong> All playback described here uses contact and flock calls only, during dawn and dusk windows, at natural volume. If you use call playback yourself, please follow the American Birding Association's ethical guidelines — broadcasting territorial song at wild birds causes real stress.</p>
       <p data-i18n-html="disc.p5"><strong>Recordings.</strong> Bird calls on this site come from the Xeno-Canto archive and remain the property of their original recordists, used under their respective Creative Commons licences. Catalogue numbers are shown with each recording.</p>
     </div>
@@ -760,12 +1015,17 @@ section.deep .todo{color:rgba(217,234,217,.9)}
     <h3 style="margin-top:52px" data-i18n="refs.title">Sources</h3>
     <ol class="refs">
       <li>Cros, E., Ng, E.Y.X., Oh, R.R.Y., et al. (2020). Fine-scale barriers to connectivity across a fragmented South-East Asian landscape in six songbird species. <em>Evolutionary Applications</em>, 13(5), 1026–1036. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7232758/" target="_blank" rel="noopener">PMC7232758</a></li>
+      <li>Buxton, R.T., Pearson, A.L., et al. (2021). A synthesis of health benefits of natural sounds and their distribution in national parks. <em>PNAS</em>. <a href="https://www.pnas.org/doi/10.1073/pnas.2013097118" target="_blank" rel="noopener">pnas.org</a></li>
+      <li>Alvarsson, J.J., Wiens, S. &amp; Nilsson, M.E. (2010). Stress recovery during exposure to nature sound and environmental noise. <em>Int. J. Environ. Res. Public Health</em>, 7, 1036–1046. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2872309/" target="_blank" rel="noopener">PMC2872309</a></li>
+      <li>Li, Q. et al. Effects of forest environment (shinrin-yoku / forest bathing) on health promotion and disease prevention — the establishment of forest medicine. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9665958/" target="_blank" rel="noopener">PMC9665958</a></li>
+      <li>NParks. Four evidence-based research studies confirm contributions of urban nature to health and well-being. <a href="https://www.nparks.gov.sg/news/news-detail/four-evidence-based-research-studies-confirm-contributions-of-urban-nature-to-health-and-well-being" target="_blank" rel="noopener">nparks.gov.sg</a></li>
+      <li>NUS Yeo Boon Khim Mind Science Centre. Therapeutic Rainforest Mindful Walking to Improve Health. <a href="https://medicine.nus.edu.sg/nmsc/therapeutic-rainforest-mindful-walking-improve-health/" target="_blank" rel="noopener">medicine.nus.edu.sg</a></li>
       <li>Acoustic Restoration: Using Soundscapes to Benchmark and Fast-Track Recovery of Ecological Communities (2022). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9321842/" target="_blank" rel="noopener">PMC9321842</a></li>
       <li>Chope for Nature (2016). <em>Our Nature Reserves: It Is Fragmented</em>. <a href="https://www.chopefornature.org/our-nature-reserves/it-is-fragmented/" target="_blank" rel="noopener">chopefornature.org</a></li>
       <li>Chng, S. &amp; Davison, G. (2012). Ecological performance of the Park Connector Network for forest-dependent fauna. NParks.</li>
       <li>Tanuwidjaja, G. &amp; Gunawan, R. (2011). Design intent and recreational function of Singapore's Park Connector Network.</li>
       <li>Xeno-Canto Foundation. Singapore bird sound archive. <a href="https://xeno-canto.org" target="_blank" rel="noopener">xeno-canto.org</a></li>
-      <li>Bird Calls of Singapore (T. Ramesh, 2025). <a href="https://singaporebirds.com" target="_blank" rel="noopener">singaporebirds.com</a></li>
+      <li><strong>Bird photographs</strong>, all via Wikimedia Commons: Short-tailed Babbler © Wich’yanan L (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); Chestnut-winged Babbler © Nigel Voaden (<a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>); Abbott’s Babbler © Rushenb (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>); Pin-striped Tit-babbler © Rejoice Gassah (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); Greater Racket-tailed Drongo © Sandeep Gangadharan (<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>); Greater Green Leafbird © Nomdeploom (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>).</li>
       <li>NParks SGBioAtlas / BIOME biodiversity platform. <a href="https://biome.nparks.gov.sg" target="_blank" rel="noopener">biome.nparks.gov.sg</a></li>
       <li>US Patent 8,199,923 — Active Control of Unwanted Noise Signal. USPTO.</li>
       <li>Expert consultation: Jacky Soh, experienced raptor watcher and bird expert, NParks (June 2026).</li>
@@ -786,8 +1046,8 @@ section.deep .todo{color:rgba(217,234,217,.9)}
       <div>
         <h4 data-i18n="foot.explore">Explore</h4>
         <ul>
+          <li><a href="#listen" data-i18n="nav.listen">Listen</a></li>
           <li><a href="#problem" data-i18n="nav.problem">The Problem</a></li>
-          <li><a href="#solution" data-i18n="nav.solution">How It Works</a></li>
           <li><a href="#map-section" data-i18n="nav.map">Pod Map</a></li>
           <li><a href="#species" data-i18n="nav.species">Birds &amp; Calls</a></li>
         </ul>
